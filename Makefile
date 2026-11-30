@@ -133,6 +133,12 @@ signing-server-start: signing-server-build
 			exit 0; \
 		fi; \
 	fi
+	@# Another server on the port would answer the health check below in place of this one.
+	@if [ "$$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/ 2>/dev/null)" != "000" ]; then \
+		echo "Port 8080 is already in use by another server. Stop it first; to see what it is:"; \
+		echo "  lsof -nP -iTCP:8080 -sTCP:LISTEN"; \
+		exit 1; \
+	fi
 	@echo "Starting signing server on port 8080..."
 	@BEARER_TOKEN=test-12345 SIGNING_SERVER_URL=http://10.0.2.2:8080 nohup ./gradlew :signing-server:run > signing-server.log 2>&1 & \
 		echo $$! > $(SIGNING_SERVER_PID_FILE)
