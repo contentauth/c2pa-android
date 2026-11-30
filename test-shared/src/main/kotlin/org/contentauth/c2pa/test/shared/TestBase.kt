@@ -13,6 +13,7 @@ each license.
 package org.contentauth.c2pa.test.shared
 
 import android.content.Context
+import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -48,6 +49,12 @@ abstract class TestBase {
     )
 
     companion object {
+        /**
+         * Instrumentation argument that, set to `true`, fails tests needing the signing server when
+         * it is not running instead of skipping them. `make tests-with-server` sets it.
+         */
+        const val REQUIRE_SIGNING_SERVER_ARGUMENT = "requireSigningServer"
+
         // Note: C2PA 2.3 spec requires first action to be "c2pa.created" or "c2pa.opened"
         const val TEST_MANIFEST_JSON =
             """{
@@ -83,6 +90,27 @@ abstract class TestBase {
         } catch (e: Exception) {
             null
         }
+    }
+
+    /**
+     * The result for a test that needs the test signing server when the server is not running.
+     *
+     * A skip by default, so local runs without the server still pass. When the instrumentation
+     * argument [REQUIRE_SIGNING_SERVER_ARGUMENT] is `true`, a missing server fails the test instead,
+     * so a server that did not start cannot pass as a run of skips.
+     */
+    protected fun signingServerUnavailable(name: String): TestResult =
+        if (isSigningServerRequired()) {
+            TestResult(name, false, "Signing server required ($REQUIRE_SIGNING_SERVER_ARGUMENT=true) but not available")
+        } else {
+            TestResult(name, true, "SKIPPED: Signing server not available", status = TestStatus.SKIPPED)
+        }
+
+    // Outside an instrumentation run, such as in the test app, there are no arguments.
+    private fun isSigningServerRequired(): Boolean = try {
+        InstrumentationRegistry.getArguments().getString(REQUIRE_SIGNING_SERVER_ARGUMENT) == "true"
+    } catch (e: IllegalStateException) {
+        false
     }
 
     // Abstract methods to be implemented by subclasses

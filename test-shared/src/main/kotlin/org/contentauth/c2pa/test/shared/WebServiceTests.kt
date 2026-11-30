@@ -62,12 +62,7 @@ abstract class WebServiceTests : TestBase() {
 
     suspend fun testWebServiceSigningAndVerification(): TestResult = withContext(Dispatchers.IO) {
         if (!isServerAvailable()) {
-            return@withContext TestResult(
-                "Web Service Signing & Verification",
-                true, // Mark as success but skipped
-                "SKIPPED: Server not available",
-                status = TestStatus.SKIPPED,
-            )
+            return@withContext signingServerUnavailable("Web Service Signing & Verification")
         }
 
         runTest("Web Service Signing & Verification") {
@@ -127,12 +122,7 @@ abstract class WebServiceTests : TestBase() {
 
     suspend fun testWebServiceSignerCreation(): TestResult = withContext(Dispatchers.IO) {
         if (!isServerAvailable()) {
-            return@withContext TestResult(
-                "Web Service Signer Creation",
-                true, // Mark as success but skipped
-                "SKIPPED: Server not available",
-                status = TestStatus.SKIPPED,
-            )
+            return@withContext signingServerUnavailable("Web Service Signer Creation")
         }
 
         runTest("Web Service Signer Creation") {
@@ -210,12 +200,7 @@ abstract class WebServiceTests : TestBase() {
 
     suspend fun testCSRSigning(): TestResult = withContext(Dispatchers.IO) {
         if (!isServerAvailable()) {
-            return@withContext TestResult(
-                "CSR Signing",
-                true, // Mark as success but skipped
-                "SKIPPED: Server not available",
-                status = TestStatus.SKIPPED,
-            )
+            return@withContext signingServerUnavailable("CSR Signing")
         }
 
         runTest("CSR Signing") {

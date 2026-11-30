@@ -114,7 +114,7 @@ class AndroidSignerTests : SignerTests() {
     @Test
     fun runTestTimestampTokenEmbedded() = runBlocking {
         val result = testTimestampTokenEmbedded()
-        // If skipped (TSA unreachable), that's OK
+        // Skipped when the signing server, which serves the TSA, is not running
         if (result.status == TestStatus.SKIPPED) {
             println("Test skipped: ${result.message}")
         } else {

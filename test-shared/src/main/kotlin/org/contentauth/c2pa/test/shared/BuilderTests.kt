@@ -1494,12 +1494,7 @@ abstract class BuilderTests : TestBase() {
         runTest("Context HTTP Resolver OkHttp Fetch") {
             val serverUrl = signingServerUrl()
             if (!isSigningServerAvailable(serverUrl)) {
-                return@runTest TestResult(
-                    "Context HTTP Resolver OkHttp Fetch",
-                    true,
-                    "SKIPPED: Signing server not available",
-                    status = TestStatus.SKIPPED,
-                )
+                return@runTest signingServerUnavailable("Context HTTP Resolver OkHttp Fetch")
             }
             try {
                 val manifestId = UUID.randomUUID().toString()
