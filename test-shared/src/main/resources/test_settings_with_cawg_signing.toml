@@ -43,7 +43,6 @@ GL+gcn78QmtfLSm+n+qG9veC2W2hRANCAAQPaL6RkAkYkKU4+IryBSYxJM3h77sF
 iMrbvbI8fG7w2Bbl9otNG/cch3DAw5rGAPV7NWkyl3QGuV/wt0MrAPDo
 -----END PRIVATE KEY-----
 """
-tsa_url = "http://timestamp.digicert.com"
 
 [cawg_x509_signer.local]
 alg = "es256"
@@ -85,5 +84,4 @@ GL+gcn78QmtfLSm+n+qG9veC2W2hRANCAAQPaL6RkAkYkKU4+IryBSYxJM3h77sF
 iMrbvbI8fG7w2Bbl9otNG/cch3DAw5rGAPV7NWkyl3QGuV/wt0MrAPDo
 -----END PRIVATE KEY-----
 """
-tsa_url = "http://timestamp.digicert.com"
 referenced_assertions = ["cawg.training-mining"]
