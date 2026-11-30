@@ -406,6 +406,41 @@ try {
 }
 ```
 
+## Pitfalls
+
+### Photo location is redacted unless the app may read it
+
+On Android 10 (API 29) and later, an app that reads a photo from shared storage receives a copy whose EXIF location fields have been zeroed, unless it holds the `ACCESS_MEDIA_LOCATION` permission and asks for the original bytes ([Android documentation](https://developer.android.com/training/data-storage/shared/media#media-location-permission)). Those bytes differ from the bytes that were signed, so an untampered photo fails validation with a data hash mismatch, while the same file validates on a desktop.
+
+To read the original bytes:
+
+1. Declare the permission in `AndroidManifest.xml`. It is a runtime permission, so request it as well before reading.
+
+   ```xml
+   <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
+   ```
+
+2. Open the photo through `MediaStore.setRequireOriginal()`, which throws `SecurityException` if the permission has not been granted.
+
+   ```kotlin
+   val source = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+       MediaStore.setRequireOriginal(photoUri)
+   } else {
+       photoUri
+   }
+   val bytes = requireNotNull(context.contentResolver.openInputStream(source)) {
+       "Cannot open $photoUri"
+   }.use { it.readBytes() }
+
+   ByteArrayStream(bytes).use { stream ->
+       Reader.fromStream("image/jpeg", stream).use { reader ->
+           println(reader.json())
+       }
+   }
+   ```
+
+The same applies when signing: a photo read without the permission is signed with its location already removed.
+
 ## Makefile targets
 
 The project includes a Makefile with the following targets:

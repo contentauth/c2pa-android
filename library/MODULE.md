@@ -34,3 +34,9 @@ The library supports multiple signing approaches:
 - **Target Android SDK**: 35
 - **Kotlin**: 1.9+
 - **Hardware security** (optional): Devices with StrongBox or TEE support
+
+## Pitfalls
+
+### Photo location is redacted unless the app may read it
+
+On Android 10 (API 29) and later, a photo read from shared storage arrives with its EXIF location fields zeroed unless the app holds the `ACCESS_MEDIA_LOCATION` permission and opens the photo through `MediaStore.setRequireOriginal()`. The redacted bytes differ from the signed bytes, so an untampered photo fails validation with a data hash mismatch, and a photo signed from them is signed without its location. Declare and request `ACCESS_MEDIA_LOCATION`, then open `MediaStore.setRequireOriginal(uri)` with the content resolver before handing the bytes to a [Reader][org.contentauth.c2pa.Reader] or [Builder][org.contentauth.c2pa.Builder]. See the README for an example and the [Android documentation](https://developer.android.com/training/data-storage/shared/media#media-location-permission).
