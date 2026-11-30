@@ -8,6 +8,7 @@ Development/testing server for C2PA signing operations. Provides C2PA configurat
 - **C2PA Configuration**: Provides signing configuration including algorithm, certificate chain, and timestamp URL
 - **Remote Signing**: Signs C2PA manifest data with ECDSA (ES256)
 - **Certificate Signing**: Issues certificates for CSRs (Certificate Signing Requests)
+- **Time-Stamp Authority**: Answers RFC 3161 time-stamp requests, so tests need no outside TSA
 
 ## API Endpoints
 
@@ -29,7 +30,7 @@ Returns:
 ```json
 {
   "algorithm": "es256",
-  "timestamp_url": "http://timestamp.digicert.com",
+  "timestamp_url": "http://10.0.2.2:8080/api/v1/timestamp",
   "signing_url": "http://10.0.2.2:8080/api/v1/c2pa/sign",
   "certificate_chain": "base64-encoded-certificate-chain"
 }
@@ -62,6 +63,18 @@ Content-Type: application/json
   "csr": "-----BEGIN CERTIFICATE REQUEST-----..."
 }
 ```
+
+### Time-Stamp Authority
+```
+POST /api/v1/timestamp
+Content-Type: application/timestamp-query
+
+<DER-encoded RFC 3161 TimeStampReq>
+```
+
+Returns `200` with `Content-Type: application/timestamp-reply` and a DER-encoded `TimeStampResp`: a token for a SHA-256, SHA-384 or SHA-512 imprint, or a rejection for anything else. A body of another content type gets `415`. Use `http://10.0.2.2:8080/api/v1/timestamp` as a signer's TSA URL from the emulator; the configuration endpoint returns it as `timestamp_url`.
+
+This is a test-only TSA, so tests can time-stamp without reaching an outside service. Its certificate is issued at startup by the server's test CA and is not in any trust list, so readers report its tokens as `timeStamp.untrusted`.
 
 ## Configuration
 
