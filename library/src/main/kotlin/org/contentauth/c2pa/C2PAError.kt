@@ -20,8 +20,23 @@ package org.contentauth.c2pa
  */
 sealed class C2PAError : Exception() {
 
-    /** An error returned by the native C2PA API with a descriptive message. */
+    /**
+     * An error returned by the native C2PA API, or raised by this library, with a descriptive
+     * message.
+     *
+     * @property message The error message. Native errors have the form `Kind: detail`.
+     */
     data class Api(override val message: String) : C2PAError() {
+        /**
+         * The kind of a native error, read from the start of [message], such as
+         * [NativeErrorKind.MANIFEST_NOT_FOUND] for an asset with no manifest. Null for errors
+         * raised by the Kotlin layer (such as `File not found: ...`) and for kinds
+         * [NativeErrorKind] does not list. Failures the JNI bridge records surface as
+         * [NativeErrorKind.OTHER].
+         */
+        val kind: NativeErrorKind?
+            get() = NativeErrorKind.fromMessage(message)
+
         override fun toString() = "C2PA-API error: $message"
     }
 

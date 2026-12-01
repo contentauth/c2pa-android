@@ -55,7 +55,8 @@ object C2PA {
      *
      * @param path Filesystem path to the asset to read
      * @return The manifest store as a JSON string
-     * @throws C2PAError if the file is missing or contains no valid manifest
+     * @throws C2PAError if the file is missing or contains no valid manifest. A file with no
+     * manifest throws [C2PAError.Api] with [C2PAError.Api.kind] [NativeErrorKind.MANIFEST_NOT_FOUND].
      */
     @Throws(C2PAError::class)
     fun readFile(path: String): String {

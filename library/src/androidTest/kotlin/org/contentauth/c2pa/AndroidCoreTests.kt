@@ -104,4 +104,10 @@ class AndroidCoreTests : CoreTests() {
         val result = testReaderIsEmbedded()
         assertTrue(result.success, "Reader Is Embedded test failed: ${result.message}")
     }
+
+    @Test
+    fun runTestNativeErrorKind() = runBlocking {
+        val result = testNativeErrorKind()
+        assertTrue(result.success, "Native Error Kind test failed: ${result.message}")
+    }
 }

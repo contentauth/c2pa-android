@@ -84,7 +84,8 @@ class Reader internal constructor(private var ptr: Long) : Closeable {
          * @param stream The input stream containing the media file
          * @return A Reader instance for accessing the manifest
          * @throws C2PAError.Api if the stream doesn't contain a valid C2PA manifest or the format
-         * is unsupported
+         * is unsupported. An asset with no manifest has [C2PAError.Api.kind]
+         * [NativeErrorKind.MANIFEST_NOT_FOUND].
          *
          * ```kotlin
          * val inputStream = FileInputStream("signed_photo.jpg")
@@ -188,7 +189,8 @@ class Reader internal constructor(private var ptr: Long) : Closeable {
      * @param format The MIME type of the media (e.g., "image/jpeg", "video/mp4")
      * @param stream The input stream containing the media file
      * @return This reader for fluent chaining
-     * @throws C2PAError.Api if the stream cannot be read or the format is unsupported
+     * @throws C2PAError.Api if the stream cannot be read or the format is unsupported. An asset
+     * with no manifest has [C2PAError.Api.kind] [NativeErrorKind.MANIFEST_NOT_FOUND].
      *
      * ```kotlin
      * val reader = Reader.fromContext(context)
