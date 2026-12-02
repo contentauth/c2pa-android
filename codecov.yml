@@ -1,0 +1,13 @@
+# Coverage comes from instrumented tests on emulators, and which timing-dependent paths in the
+# callback and stream code run varies a little from run to run. Without a threshold, any drop at all
+# fails the project status, so a pull request that changes no measured source can go red on that
+# noise alone. The patch status stays strict.
+coverage:
+  status:
+    project:
+      default:
+        target: auto
+        threshold: 0.5%
+    patch:
+      default:
+        target: auto
