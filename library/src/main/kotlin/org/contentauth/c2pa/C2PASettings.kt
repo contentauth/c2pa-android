@@ -87,7 +87,7 @@ class C2PASettings internal constructor(internal var ptr: Long) : Closeable {
     fun updateFromString(settingsStr: String, format: String): C2PASettings {
         val result = updateFromStringNative(ptr, settingsStr.toNativeUtf8(), format.toNativeUtf8())
         if (result < 0) {
-            throw C2PAError.Api(C2PA.getError() ?: "Failed to update settings from string")
+            throw nativeError("Failed to update settings from string")
         }
         return this
     }
@@ -115,7 +115,7 @@ class C2PASettings internal constructor(internal var ptr: Long) : Closeable {
     fun setValue(path: String, value: String): C2PASettings {
         val result = setValueNative(ptr, path.toNativeUtf8(), value.toNativeUtf8())
         if (result < 0) {
-            throw C2PAError.Api(C2PA.getError() ?: "Failed to set settings value")
+            throw nativeError("Failed to set settings value")
         }
         return this
     }

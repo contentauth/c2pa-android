@@ -88,7 +88,7 @@ class C2PAContextBuilder internal constructor(private var ptr: Long) : Closeable
     fun setSettings(settings: C2PASettings): C2PAContextBuilder {
         val result = setSettingsNative(ptr, settings.ptr)
         if (result < 0) {
-            throw C2PAError.Api(C2PA.getError() ?: "Failed to set context settings")
+            throw nativeError("Failed to set context settings")
         }
         return this
     }
@@ -119,7 +119,7 @@ class C2PAContextBuilder internal constructor(private var ptr: Long) : Closeable
         // The FFI consumes the signer whether or not it succeeds; drop our reference either way.
         signer.ptr = 0L
         if (result < 0) {
-            throw C2PAError.Api(C2PA.getError() ?: "Failed to set context signer")
+            throw nativeError("Failed to set context signer")
         }
         if (result > 0) {
             signerContextGroups.add(result)
@@ -145,7 +145,7 @@ class C2PAContextBuilder internal constructor(private var ptr: Long) : Closeable
         }
         val callbackPtr = setProgressCallbackNative(ptr, ProgressCallbackBridge(observer))
         if (callbackPtr == 0L) {
-            throw C2PAError.Api(C2PA.getError() ?: "Failed to set progress callback")
+            throw nativeError("Failed to set progress callback")
         }
         callbackContexts.add(callbackPtr)
         return this
@@ -174,7 +174,7 @@ class C2PAContextBuilder internal constructor(private var ptr: Long) : Closeable
         }
         val callbackPtr = setHttpResolverNative(ptr, HttpResolverBridge(resolver))
         if (callbackPtr == 0L) {
-            throw C2PAError.Api(C2PA.getError() ?: "Failed to set HTTP resolver")
+            throw nativeError("Failed to set HTTP resolver")
         }
         callbackContexts.add(callbackPtr)
         return this
@@ -213,7 +213,7 @@ class C2PAContextBuilder internal constructor(private var ptr: Long) : Closeable
         if (handle == 0L) {
             // The builder (and its registered callbacks) is gone; free the orphaned callback boxes.
             releaseUntransferredCallbacks()
-            throw C2PAError.Api(C2PA.getError() ?: "Failed to build context")
+            throw nativeError("Failed to build context")
         }
         val context = C2PAContext(handle)
         context.attachCallbackContexts(callbackContexts.toLongArray())

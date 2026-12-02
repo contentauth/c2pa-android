@@ -33,7 +33,7 @@ object C2PA {
     @JvmStatic
     @Throws(C2PAError::class)
     fun version(): String = versionNative()?.fromNativeUtf8()
-        ?: throw C2PAError.Api(getError() ?: "Failed to get C2PA version")
+        ?: throw nativeError("Failed to get C2PA version")
 
     /**
      * Returns the last error message, if any

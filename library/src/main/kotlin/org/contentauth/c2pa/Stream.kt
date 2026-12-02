@@ -58,7 +58,7 @@ abstract class Stream : Closeable {
     init {
         val handle = createStreamNative()
         if (handle == 0L) {
-            throw C2PAError.Api(C2PA.getError() ?: "Failed to create stream")
+            throw nativeError("Failed to create stream")
         }
         nativeHandle = handle
     }

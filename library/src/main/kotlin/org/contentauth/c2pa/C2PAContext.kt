@@ -139,7 +139,7 @@ class C2PAContext internal constructor(internal var ptr: Long) : Closeable {
     fun cancel() {
         val result = cancelNative(ptr)
         if (result < 0) {
-            throw C2PAError.Api(C2PA.getError() ?: "Failed to cancel context operation")
+            throw nativeError("Failed to cancel context operation")
         }
     }
 

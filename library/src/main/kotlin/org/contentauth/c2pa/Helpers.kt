@@ -29,16 +29,24 @@ internal fun loadC2PALibraries() {
     }
 }
 
+/**
+ * The error to raise after a native call reports failure: the native library's last error, or
+ * [fallback] when it has none. The native library returns an empty message when no error is set,
+ * so an empty message counts as none. The last error is kept per thread and never cleared, so a
+ * failure that sets no error of its own reports the most recent earlier error on this thread;
+ * [fallback] is used only when the thread has never had one.
+ */
+internal fun nativeError(fallback: String): C2PAError.Api =
+    C2PAError.Api(C2PA.getError()?.takeIf { it.isNotEmpty() } ?: fallback)
+
 /** Execute a C2PA operation with standard error handling */
 internal inline fun <T : Any> executeC2PAOperation(errorMessage: String, operation: () -> T?): T = try {
-    operation() ?: throw C2PAError.Api(C2PA.getError() ?: errorMessage)
+    operation() ?: throw nativeError(errorMessage)
 } catch (e: IllegalArgumentException) {
     throw C2PAError.Api(e.message ?: "Invalid arguments")
 } catch (e: RuntimeException) {
-    val error = C2PA.getError()
-    if (error != null) {
-        throw C2PAError.Api(error)
-    }
+    // Raised by Kotlin or the JNI bridge, not by a native failure, so the native last error
+    // belongs to an earlier call and must not replace this exception's message.
     throw C2PAError.Api(e.message ?: "Runtime error")
 }
 
