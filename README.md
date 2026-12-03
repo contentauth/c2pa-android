@@ -10,6 +10,8 @@ It offers:
 - Hardware security integration with Android Keystore and StrongBox
 - Signing server for development and testing of remote signing workflows
 
+What changed in each release, including the c2pa-rs version it pins, is in [CHANGELOG.md](CHANGELOG.md).
+
 ##  Prerequisites
 
 - A JDK installed and `JAVA_HOME` set. The required version is the `java` entry in `gradle/libs.versions.toml`.
