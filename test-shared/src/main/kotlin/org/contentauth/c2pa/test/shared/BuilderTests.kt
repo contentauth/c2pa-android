@@ -51,6 +51,11 @@ import kotlin.concurrent.thread
 /** BuilderTests - Builder API tests for manifest creation */
 abstract class BuilderTests : TestBase() {
 
+    companion object {
+        private const val DATA_HASH_CODE_PREFIX = "assertion.dataHash."
+        private const val DATA_HASH_MATCH = "assertion.dataHash.match"
+    }
+
     suspend fun testBuilderOperations(): TestResult = withContext(Dispatchers.IO) {
         runTest("Builder API") {
             val manifestJson = TEST_MANIFEST_JSON
@@ -545,7 +550,7 @@ abstract class BuilderTests : TestBase() {
                 // hash the asset -> signEmbeddable returns bytes of the placeholder's length ->
                 // overwrite the reserved slot in place.
                 var signedSize = 0
-                var readable = false
+                var dataHashCodes: Pair<List<String>, List<String>>? = null
                 val context = C2PASettings.create().use { settings ->
                     settings.updateFromString(settingsJson, "json")
                     val signer = Signer.fromInfo(SignerInfo(SigningAlgorithm.ES256, certPem, keyPem))
@@ -567,8 +572,10 @@ abstract class BuilderTests : TestBase() {
                         signedSize = signed.size
                         if (signed.size == placeholder.size) {
                             signed.copyInto(embedded, manifestPos)
-                            readable = ByteArrayStream(embedded).use { patched ->
-                                Reader.fromStream("image/jpeg", patched).use { it.json().contains("manifests") }
+                            // Validating the patched asset re-hashes it around the registered
+                            // exclusion, so a wrong offset or length reports a dataHash mismatch.
+                            dataHashCodes = ByteArrayStream(embedded).use { patched ->
+                                Reader.fromStream("image/jpeg", patched).use { activeDataHashCodes(it.json()) }
                             }
                         }
                         placeholder
@@ -599,9 +606,11 @@ abstract class BuilderTests : TestBase() {
                     }
                 }
 
+                val (dataHashSuccess, dataHashFailure) = dataHashCodes ?: (emptyList<String>() to emptyList())
+                val hashVerified = DATA_HASH_MATCH in dataHashSuccess && dataHashFailure.isEmpty()
                 val success = placeholderBytes.isNotEmpty() &&
                     signedSize == placeholderBytes.size &&
-                    readable &&
+                    hashVerified &&
                     formattedSize > 0
                 TestResult(
                     "Embeddable and Placeholder",
@@ -609,10 +618,12 @@ abstract class BuilderTests : TestBase() {
                     if (success) {
                         "Placeholder, exclusions, and composeManifest succeeded"
                     } else {
-                        "Embeddable flow produced empty, mis-sized, or unreadable output"
+                        "Embeddable flow produced empty or mis-sized output, or a patched asset whose data hash " +
+                            "does not validate"
                     },
                     "Placeholder bytes: ${placeholderBytes.size}, Signed bytes: $signedSize, " +
-                        "Patched asset readable: $readable, Formatted size: $formattedSize",
+                        "dataHash success codes: $dataHashSuccess, dataHash failure codes: $dataHashFailure, " +
+                        "Formatted size: $formattedSize",
                 )
             } catch (e: C2PAError) {
                 TestResult(
@@ -762,12 +773,13 @@ abstract class BuilderTests : TestBase() {
     suspend fun testBuilderEmbeddableErrorPaths(): TestResult = withContext(Dispatchers.IO) {
         runTest("Builder Embeddable Error Paths") {
             // Exercise the error-return branches of the embeddable methods. Each op is invoked in a
-            // state the core rejects: placeholder/signEmbeddable need a signer on the context
-            // (Builder.fromJson has none), and setDataHashExclusions fails with no DataHash assertion
-            // (no placeholder), and composeManifest has no handler for an unsupported format. Each
-            // must throw C2PAError. (setFixedSizeMerkle is not checked here: it
-            // just records the chunk size and succeeds without a DataHash, so it has no reachable
-            // error state on a fresh builder.)
+            // state the core rejects, and each must throw C2PAError:
+            // - placeholder and signEmbeddable need a signer on the context, and Builder.fromJson
+            //   has none.
+            // - setDataHashExclusions needs a DataHash assertion, which only placeholder adds.
+            // - composeManifest has no handler for an unsupported format.
+            // setFixedSizeMerkle is not checked: it records the chunk size and succeeds without a
+            // DataHash, so it has no reachable error state on a fresh builder.
             val unexpectedSuccess = mutableListOf<String>()
             fun expectThrows(label: String, block: () -> Unit) {
                 try {
@@ -1476,6 +1488,21 @@ abstract class BuilderTests : TestBase() {
                 TestResult("Context HTTP Resolver Remote Fetch", false, "Remote fetch flow threw", e.toString())
             }
         }
+    }
+
+    /**
+     * The `assertion.dataHash.*` codes in the active manifest's validation results, as the success
+     * codes and the failure codes.
+     */
+    private fun activeDataHashCodes(readerJson: String): Pair<List<String>, List<String>> {
+        val active = JSONObject(readerJson).optJSONObject("validation_results")?.optJSONObject("activeManifest")
+        fun codes(key: String): List<String> {
+            val entries = active?.optJSONArray(key) ?: return emptyList()
+            return (0 until entries.length())
+                .mapNotNull { entries.optJSONObject(it)?.optString("code") }
+                .filter { it.startsWith(DATA_HASH_CODE_PREFIX) }
+        }
+        return codes("success") to codes("failure")
     }
 
     private fun signingServerUrl(): String = System.getenv("SIGNING_SERVER_URL") ?: "http://10.0.2.2:8080"
