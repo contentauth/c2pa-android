@@ -356,6 +356,10 @@ if run 0.1.1 n.md; then
   check "28 C API-only version links its compare URL" grep -qxF '[0.91.10](https://github.com/contentauth/c2pa-rs/compare/c2pa-c-ffi-v0.91.9...c2pa-c-ffi-v0.91.10)' n.md
   check "32 relative link in c2pa-rs made absolute at the new pin" grep -qF '[timeout guide](https://github.com/contentauth/c2pa-rs/blob/c2pa-v0.92.2/docs/timeouts.md)' n.md
   check "32 relative link in the C API changelog made absolute at the new pin" grep -qF '[C API guide](https://github.com/contentauth/c2pa-rs/blob/c2pa-v0.92.2/c2pa_c_ffi/docs/usage.md)' n.md
+  check "33 build, lint, test and tooling entries left out" absent -e 'Clippy' -e 'release-plz' -e 'dbg!' -e 'Emscripten' -e 'Wasm32' -e 'Cargo 1.100' -e 'Refactor is_zero' -e 'log::debug!' -e 'intra-doc' n.md
+  check "33 an entry that only contains 'test' as part of a word kept" grep -qF 'Use time-stamp genTime as attested time' n.md
+  check "33 an entry naming headers in another sense kept" grep -qF 'Send signer TSA headers' n.md
+  check "33 a breaking entry kept even when it reads like noise" grep -qF 'Drop the test-only signer' n.md
   check "31 extract in the new CHANGELOG.md section" test "$(awk '/^## \[0.1.1\]/ { f = 1 } /^## \[0.1.0\]/ { f = 0 } f' CHANGELOG.md | grep -c '^<details>$')" = 1
   check "31 Unreleased left with the guidance only" test "$(unreleased)" = "
 $guidance"

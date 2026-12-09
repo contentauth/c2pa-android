@@ -11,7 +11,10 @@
 #   - Breaking changes is kept from the C API changelog only, since the root
 #     one describes the Rust API, which binding consumers do not call;
 #   - any entry marked [**breaking**] is kept, whatever its group;
-#   - everything else (Documented, Other, Updated dependencies) is dropped.
+#   - everything else (Documented, Other, Updated dependencies) is dropped,
+#     and so is an entry about building, linting or testing c2pa-rs itself
+#     (Clippy, toolchain and Emscripten pins, tests, benches, refactors),
+#     unless it is breaking.
 # An entry from the C API changelog whose PR the root one already lists for
 # that version is dropped, and so is a "(backport #N)" entry when PR #N itself
 # is listed in the range. A relative link is made absolute, into c2pa-rs at
@@ -81,12 +84,23 @@ awk -v from="${from#v}" -v to="${to#v}" -v base="https://github.com/contentauth/
     }
     return out s
   }
+  # noise: whether an entry is about building, linting or testing c2pa-rs
+  # itself, which no consumer of the bindings sees. Matched on the text of
+  # the entry without its PR link; "test" only as a whole word, so "attested" is
+  # not noise.
+  function noise(s,   t) {
+    t = tolower(s)
+    gsub(/\(\[#[0-9]+\]\([^)]*\)\)/, "", t)
+    return t ~ /clippy|release-plz|dbg!|intra-doc|emscripten|wasm|nightly|log::/ ||
+           t ~ /(rust|cargo)( version)? 1\.[0-9]/ ||
+           t ~ /(^|[^a-z])(noop|refactor|bench|benches|test|tests|testing)([^a-z]|$)/
+  }
   function flush() {
     if (entry == "") return
-    kept = (group == "Added" || group == "Changed" || group == "Deprecated" ||
-            group == "Removed" || group == "Fixed" || group == "Security" ||
-            (group == "Breaking changes" && src == 2) ||
-            index(first, "[**breaking**]") > 0)
+    kept = ((group == "Added" || group == "Changed" || group == "Deprecated" ||
+             group == "Removed" || group == "Fixed" || group == "Security") && !noise(first)) ||
+           (group == "Breaking changes" && src == 2) ||
+           index(first, "[**breaking**]") > 0
     # An entry with a blank-separated part, such as a [!NOTE] blockquote,
     # needs a blank line after it too, or Markdown would take the next entry
     # into that part.

@@ -48,6 +48,18 @@ _11 November 2026_
 ### Fixed
 
 * *(c2pa_c_ffi)* Validate callback signature length ([#2758](https://github.com/contentauth/c2pa-rs/pull/2758))
+* Rust 1.99 Clippy warning (backport #2749) ([#3201](https://github.com/contentauth/c2pa-rs/pull/3201))
+* NOOP PR for release-plz trigger ([#3202](https://github.com/contentauth/c2pa-rs/pull/3202))
+* Remove dbg! call used for testing ([#3203](https://github.com/contentauth/c2pa-rs/pull/3203))
+* Pin Emscripten to the last-green Rust nightly ([#3204](https://github.com/contentauth/c2pa-rs/pull/3204))
+* Mock connected identities DID on Wasm32 ([#3205](https://github.com/contentauth/c2pa-rs/pull/3205))
+* Preserve C header output with Cargo 1.100 ([#3206](https://github.com/contentauth/c2pa-rs/pull/3206))
+* Refactor is_zero implementation ([#3207](https://github.com/contentauth/c2pa-rs/pull/3207))
+* Do not log::error! validation error when hashed URI is dangling, instead log::debug! ([#3208](https://github.com/contentauth/c2pa-rs/pull/3208))
+* Repair broken intra-doc link in Settings doc comment ([#3209](https://github.com/contentauth/c2pa-rs/pull/3209))
+* *(sdk)* Use time-stamp genTime as attested time ([#3210](https://github.com/contentauth/c2pa-rs/pull/3210))
+* *(sdk)* Send signer TSA headers with timestamp assertion requests ([#3211](https://github.com/contentauth/c2pa-rs/pull/3211))
+* [**breaking**] Drop the test-only signer from the public API ([#3212](https://github.com/contentauth/c2pa-rs/pull/3212))
 
 ### Other
 
