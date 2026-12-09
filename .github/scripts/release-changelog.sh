@@ -20,8 +20,9 @@
 #
 # Exit codes:
 #   0  the notes file is written (and CHANGELOG.md, for a stable version)
-#   1  usage error, no c2paVersion, no [Unreleased] section, the version
-#      is already in CHANGELOG.md, or there is nothing to release
+#   1  usage error, no c2paVersion or a release-candidate one, no [Unreleased]
+#      section, the version is already in CHANGELOG.md, or there is nothing
+#      to release
 set -euo pipefail
 
 version="${1:?usage: $0 <version> <notes file>}"
@@ -51,6 +52,11 @@ fi
 [ -r "$pin_file" ] || die "no c2paVersion in ${pin_file}: the file is missing"
 c2pa_version=$(sed -n 's/^[[:space:]]*c2paVersion[[:space:]]*=[[:space:]]*\(v[^[:space:]]*\).*$/\1/p' "$pin_file" 2>/dev/null | head -1)
 [ -n "$c2pa_version" ] || die "no c2paVersion in ${pin_file}"
+# Bindings release only on full c2pa-rs versions: release candidates are for
+# the rc tracker, which never reaches main.
+if [[ ! "$c2pa_version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  die "c2paVersion ${c2pa_version} is a release candidate; bindings release only on full c2pa-rs versions"
+fi
 
 # The guidance is the first HTML comment block under [Unreleased] that is not
 # inside a code fence. Any other line there is a note, a comment included: an

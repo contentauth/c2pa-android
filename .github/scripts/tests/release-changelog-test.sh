@@ -175,7 +175,7 @@ c "fix: x"
 if run 0.1.1 n.md; then bad "6 no pin file accepted"; else check "6 no pin file" err_has "the file is missing"; fi
 if run v0.1.1 n.md; then bad "7 v prefix accepted"; else check "7 bad version" err_has "must look like 1.2.3"; fi
 
-# 8, 9, 10, 11: breaking chores, an untyped commit with a body, an rc pin.
+# 8, 9, 10, 11: breaking chores, an untyped commit with a body, a refused rc pin.
 mkrepo "c2paVersion=v0.92.2"
 c "chore!: raise minSdk to 29 (#10)"
 c "chore: raise the JDK floor (#11)" "BREAKING CHANGE: needs JDK 21."
@@ -191,9 +191,9 @@ fi
 mkrepo "c2paVersion=v0.93.0-rc.1"
 c "fix: x (#1)"
 if run 0.2.0 n.md; then
-  check "11 rc pin link" grep -q 'releases/tag/c2pa-rc-v0.93.0-rc.1)' n.md
+  bad "11 rc pin accepted"
 else
-  bad "11 run: $(cat "$work/err")"
+  check "11 rc pin refused" err_has "release-changelog: c2paVersion v0.93.0-rc.1 is a release candidate; bindings release only on full c2pa-rs versions"
 fi
 
 # 12, 13, 14: comments in the notes, and notes above the guidance.

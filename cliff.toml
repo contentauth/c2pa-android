@@ -13,12 +13,11 @@
 body = """
 {%- set c2pa = get_env(name="C2PA_VERSION") -%}
 {%- set notes = get_env(name="CHANGELOG_NOTES", default="") -%}
-{%- if c2pa is containing("-rc.") %}{% set c2pa_tag = "c2pa-rc-" ~ c2pa %}{% else %}{% set c2pa_tag = "c2pa-" ~ c2pa %}{% endif -%}
 ## [{{ version | trim_start_matches(pat="v") }}]\
 {%- if previous.version %}(https://github.com/contentauth/c2pa-android/compare/{{ previous.version }}...{{ version }}){% endif %}
 _{{ timestamp | date(format="%d %B %Y") }}_
 
-Pins [c2pa-rs {{ c2pa }}](https://github.com/contentauth/c2pa-rs/releases/tag/{{ c2pa_tag }}).
+Pins [c2pa-rs {{ c2pa }}](https://github.com/contentauth/c2pa-rs/releases/tag/c2pa-{{ c2pa }}).
 {% if notes %}
 {{ notes }}
 {% endif %}
