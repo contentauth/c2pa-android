@@ -94,16 +94,26 @@ This project uses GitHub Actions for continuous integration and release manageme
 
 The release process is automated through a single workflow:
 
-1. **Start a release:**
-   - Trigger the **Release** workflow from the Actions tab.
-   - Enter the version number (for example, `v1.0.0`).
+1. **Preview the release notes:**
+   - Trigger the **Release** workflow from the Actions tab with **preview**
+     checked, and enter the version number (for example, `1.0.0`).
+   - The run checks the version and writes the changelog section, then shows the
+     exact release notes in the run's summary and stops. Nothing is tagged,
+     committed, built or published, so a preview can be run as often as needed.
+   - If the release moves the c2pa-rs pin, the run fails until `[Unreleased]` in
+     `CHANGELOG.md` has a summary under `### Changes from c2pa-rs`.
 
-2. **Automated build and release:**
-   - Download pre-built C2PA binaries.
-   - Build the Android AAR package.
-   - Create a GitHub release with the specified version.
-   - Attach the Android AAR artifact.
-   - Publish documentation for integration.
+2. **Release:**
+   - Run the workflow again with the same version and **preview** unchecked.
+   - It builds and attests the Android AAR, commits the changelog section,
+     tags the release, publishes to GitHub Packages, and publishes the GitHub
+     release with the AAR attached and the notes from the preview.
+   - A stable release also publishes its documentation.
+
+Releases are published straight away, not left as drafts: the tag, the
+release commit and the GitHub Packages version exist before the release does,
+and with immutable releases a published release cannot be changed. The
+preview is the place to check the notes.
 
 ## Building documentation locally
 
@@ -143,13 +153,10 @@ default version, so the real build is the test.
 
 The release workflow puts each stable release first in
 [docs/versions.json](versions.json), commits that to the release branch
-before tagging. When the run publishes the release, it then rebuilds and
-deploys the site with that release as the default, calling the documentation
-workflow explicitly because events created with `GITHUB_TOKEN` do not trigger
-other workflows. A release left as a draft (the default) is listed but stays off
-the site until it is published by hand, which triggers the documentation
-workflow. If a draft is deleted instead, remove its entry from the list.
-Pre-releases are not added and do not rebuild the site. To document another
+before tagging. Once the run publishes the release, it rebuilds and deploys
+the site with that release as the default, calling the documentation workflow
+explicitly because events created with `GITHUB_TOKEN` do not trigger other
+workflows. A preview changes neither the list nor the site. Pre-releases are not added and do not rebuild the site. To document another
 release or change the default, edit the list and keep the default first. The documentation workflow also
 deploys on relevant changes to `main` and manual dispatch, and validates pull
 requests without deploying them.

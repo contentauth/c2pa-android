@@ -104,7 +104,7 @@ The release workflow generates each release's section of the changelog with [git
 | any other `chore`, unless breaking | left out |
 | anything else | Other |
 
-The section also names the c2pa-rs version the release pins, from `c2paVersion` in `library/gradle.properties`. The same text becomes the GitHub release notes, which cannot be edited once a release is published.
+The section also names the c2pa-rs version the release pins, from `c2paVersion` in `library/gradle.properties`. The same text becomes the GitHub release notes, which cannot be edited once a release is published, so check them first by running the release workflow with `preview` (see [Continuous integration and releases](docs/project-contributions.md#continuous-integration-and-releases)).
 
 #### Hand-written notes
 
