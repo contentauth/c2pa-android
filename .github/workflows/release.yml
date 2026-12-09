@@ -7,8 +7,10 @@ on:
         description: 'Version for the release (e.g. 1.0.0 or 1.0.0-beta.1)'
         required: true
         type: string
-      publish:
-        description: 'Publish release immediately (false = draft for review)'
+      # Run with preview first: it checks the version and the changelog and shows the exact release
+      # notes, without tagging, committing, building or publishing anything.
+      preview:
+        description: 'Render the release notes and stop: nothing is tagged, built or published'
         required: false
         type: boolean
         default: false
@@ -27,6 +29,9 @@ jobs:
     steps:
     - name: Checkout repository
       uses: actions/checkout@v7
+      with:
+        # The changelog is generated from the commits since the last tag.
+        fetch-depth: 0
 
     - name: Validate version format
       run: |
@@ -59,33 +64,107 @@ jobs:
         git config user.name "GitHub Actions"
         git config user.email "actions@github.com"
 
-    - name: Get previous tag
-      id: prev_tag
+    # Writes the release's CHANGELOG.md section, which is also the release notes, and fails when
+    # nothing releasable has been merged since the last stable tag. A pre-release leaves
+    # CHANGELOG.md as it is.
+    - name: Write the changelog section
+      env:
+        VERSION: ${{ github.event.inputs.version }}
+        # Run through pipx rather than installed, so the step does not depend on pipx's bin
+        # directory being on PATH.
+        GIT_CLIFF: pipx run --spec git-cliff==2.14.2 git-cliff
       run: |
-        git fetch --tags
-        PREV_TAG=$(git tag --sort=-version:refname | grep -v "^${{ github.event.inputs.version }}$" | head -n1)
-        echo "Previous tag: $PREV_TAG"
-        echo "tag=$PREV_TAG" >> $GITHUB_OUTPUT
+        .github/scripts/release-changelog.sh "$VERSION" "$RUNNER_TEMP/changelog-section.md"
+        cat "$RUNNER_TEMP/changelog-section.md"
 
+    - name: Write release notes
+      env:
+        VERSION: ${{ github.event.inputs.version }}
+        REPOSITORY: ${{ github.repository }}
+      run: |
+        {
+          cat "$RUNNER_TEMP/changelog-section.md"
+          cat <<EOF
+
+        ## Installation
+
+        The library is available from **JitPack** and **GitHub Packages**.
+
+        ### JitPack (Recommended)
+
+        \`\`\`gradle
+        // In settings.gradle
+        dependencyResolutionManagement {
+            repositories {
+                maven { url 'https://jitpack.io' }
+            }
+        }
+
+        // In build.gradle
+        dependencies {
+            implementation 'com.github.contentauth:c2pa-android:${VERSION}'
+        }
+        \`\`\`
+
+        ### GitHub Packages
+
+        Requires authentication with a GitHub token:
+
+        \`\`\`gradle
+        // In build.gradle
+        dependencies {
+            implementation 'org.contentauth:c2pa:${VERSION}'
+        }
+        \`\`\`
+
+        ### Manual AAR
+
+        Download the AAR from this release and add to your project:
+
+        \`\`\`gradle
+        dependencies {
+            implementation files('libs/c2pa-release.aar')
+        }
+        \`\`\`
+
+        ## Documentation
+
+        See the [README.md](https://github.com/${REPOSITORY}) for detailed integration instructions and API documentation, and [CHANGELOG.md](https://github.com/${REPOSITORY}/blob/${VERSION}/CHANGELOG.md) for earlier releases.
+        EOF
+        } > "$RUNNER_TEMP/release-notes.md"
+
+    - name: Preview the release notes
+      if: inputs.preview
+      env:
+        VERSION: ${{ github.event.inputs.version }}
+      run: |
+        {
+          echo "# Release notes preview for $VERSION"
+          echo ""
+          echo "Nothing was tagged, committed, built or published. Run without preview to release."
+          echo ""
+          cat "$RUNNER_TEMP/release-notes.md"
+        } >> "$GITHUB_STEP_SUMMARY"
+
+    # Everything below makes the release, so a preview stops here.
     - name: Display release information
+      if: ${{ !inputs.preview }}
       run: |
         echo "Starting release process for version ${{ github.event.inputs.version }}"
         echo "This workflow will:"
-        echo "1. Download pre-built Android libraries"
-        echo "2. Build the Android AAR"
-        echo "3. Generate SBOM and build attestations"
-        echo "4. Create a GitHub release with artifacts"
-        if [[ "${{ github.event.inputs.publish }}" == "true" ]]; then
-          echo "5. Publish release immediately"
-        else
-          echo "5. Create as DRAFT for review before publishing"
-        fi
+        echo "1. Write the changelog section for the release"
+        echo "2. Download pre-built Android libraries"
+        echo "3. Build the Android AAR"
+        echo "4. Generate SBOM and build attestations"
+        echo "5. Publish a GitHub release with artifacts and the changelog section as its notes"
 
     - name: Resolve JDK version
+      if: ${{ !inputs.preview }}
       id: java
       run: echo "version=$(.github/scripts/java-version.sh)" >> "$GITHUB_OUTPUT"
 
     - name: Set up JDK
+      if: ${{ !inputs.preview }}
       id: setup-java
       uses: actions/setup-java@v6
       with:
@@ -93,6 +172,7 @@ jobs:
         distribution: "temurin"
 
     - name: Set up Android SDK
+      if: ${{ !inputs.preview }}
       uses: android-actions/setup-android@v4
       with:
         # Override the action's default of "tools platform-tools": Google
@@ -103,21 +183,25 @@ jobs:
         packages: platform-tools
 
     - name: Set environment variables
+      if: ${{ !inputs.preview }}
       run: |
         echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
 
     - name: Build Android AAR
+      if: ${{ !inputs.preview }}
       env:
         JAVA_HOME: ${{ steps.setup-java.outputs.path }}
       run: |
         make library
 
     - name: List AAR artifacts
+      if: ${{ !inputs.preview }}
       run: |
         echo "Built AAR files:"
         find library/build/outputs/aar -name "*.aar" -type f
 
     - name: Generate SBOM
+      if: ${{ !inputs.preview }}
       env:
         JAVA_HOME: ${{ steps.setup-java.outputs.path }}
         CI_COMMIT_TAG: ${{ github.event.inputs.version }}
@@ -125,39 +209,44 @@ jobs:
         ./gradlew :library:cyclonedxDirectBom
 
     - name: Attest build provenance
+      if: ${{ !inputs.preview }}
       uses: actions/attest@v4
       with:
         subject-path: 'library/build/outputs/aar/*.aar'
 
     - name: Attest SBOM
+      if: ${{ !inputs.preview }}
       uses: actions/attest@v4
       with:
         subject-path: 'library/build/outputs/aar/*.aar'
         sbom-path: 'library/build/reports/sbom.json'
 
-    # Everything above can fail without leaving anything behind. The docs commit and the tag are
+    # Everything above can fail without leaving anything behind. The release commit and the tag are
     # pushed only once the AAR is built and attested, so a broken build cannot use up a version.
     #
-    # Committed ahead of the tag, so the release includes it and the documentation build lists the
-    # new release as the default. Pre-releases stay out of the version list.
-    - name: Add release to versioned documentation
-      if: steps.prerelease.outputs.is_prerelease == 'false'
+    # Committed ahead of the tag, so the release includes the changelog section written above and
+    # the documentation build lists the new release as the default. Pre-releases stay out of the
+    # version list and leave CHANGELOG.md unchanged, so there is nothing to commit for them.
+    - name: Commit the changelog and versioned documentation
+      if: ${{ !inputs.preview && steps.prerelease.outputs.is_prerelease == 'false' }}
       env:
         VERSION: ${{ github.event.inputs.version }}
       run: |
         jq --arg tag "$VERSION" '.versions = [$tag] + (.versions - [$tag])' docs/versions.json > docs/versions.json.tmp
         mv docs/versions.json.tmp docs/versions.json
         cat docs/versions.json
-        git add docs/versions.json
-        git commit -m "docs: add $VERSION to the versioned docs"
+        git add docs/versions.json CHANGELOG.md
+        git commit -m "chore(release): add $VERSION to the changelog and versioned docs"
         git push origin HEAD:${{ github.ref_name }}
 
     - name: Create tag
+      if: ${{ !inputs.preview }}
       run: |
         git tag ${{ github.event.inputs.version }}
         git push origin ${{ github.event.inputs.version }}
 
     - name: Publish to GitHub Packages
+      if: ${{ !inputs.preview }}
       env:
         JAVA_HOME: ${{ steps.setup-java.outputs.path }}
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -166,74 +255,25 @@ jobs:
         make publish
 
     - name: Create GitHub Release
+      if: ${{ !inputs.preview }}
       uses: softprops/action-gh-release@v3
       with:
         tag_name: ${{ github.event.inputs.version }}
         name: C2PA Android ${{ github.event.inputs.version }}
-        draft: ${{ github.event.inputs.publish != 'true' }}
         files: |
           library/build/outputs/aar/*.aar
-        body: |
-          # C2PA Android Release ${{ github.event.inputs.version }}
-
-          ## Installation
-
-          The library is available from **JitPack** and **GitHub Packages**.
-
-          ### JitPack (Recommended)
-
-          ```gradle
-          // In settings.gradle
-          dependencyResolutionManagement {
-              repositories {
-                  maven { url 'https://jitpack.io' }
-              }
-          }
-
-          // In build.gradle
-          dependencies {
-              implementation 'com.github.contentauth:c2pa-android:${{ github.event.inputs.version }}'
-          }
-          ```
-
-          ### GitHub Packages
-
-          Requires authentication with a GitHub token:
-
-          ```gradle
-          // In build.gradle
-          dependencies {
-              implementation 'org.contentauth:c2pa:${{ github.event.inputs.version }}'
-          }
-          ```
-
-          ### Manual AAR
-
-          Download the AAR from this release and add to your project:
-
-          ```gradle
-          dependencies {
-              implementation files('libs/c2pa-release.aar')
-          }
-          ```
-
-          ## Documentation
-
-          See the [README.md](https://github.com/${{ github.repository }}) for detailed integration instructions and API documentation.
-
-          ## What's Changed
-
-          See the [commit history](https://github.com/${{ github.repository }}/compare/${{ steps.prev_tag.outputs.tag }}...${{ github.event.inputs.version }}) for a full list of changes.
+        body_path: ${{ runner.temp }}/release-notes.md
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
     - name: Release summary
+      if: ${{ !inputs.preview }}
       run: |
         {
           echo "## Release Summary"
           echo ""
           echo "**Version**: ${{ github.event.inputs.version }}"
-          echo "**Status**: ${{ github.event.inputs.publish == 'true' && 'Published' || 'Draft (requires manual publish)' }}"
+          echo "**Status**: Published"
           echo ""
           echo "### Attestations"
           echo "- Build provenance: Created"
@@ -243,27 +283,14 @@ jobs:
           echo "\`\`\`bash"
           echo "gh attestation verify <path-to-aar> --repo ${{ github.repository }}"
           echo "\`\`\`"
-          if [[ "${{ github.event.inputs.publish }}" != "true" ]]; then
-            echo ""
-            echo "### Next steps"
-            echo "1. Review the [draft release](https://github.com/${{ github.repository }}/releases)"
-            echo "2. Verify attestations are attached"
-            echo "3. Click **Publish release** when ready"
-            if [[ "${{ steps.prerelease.outputs.is_prerelease }}" == "false" ]]; then
-              echo "4. Publishing deploys the versioned documentation for this release"
-            fi
-            echo ""
-            echo "> **Note**: Once published with immutable releases enabled, the release cannot be modified."
-          fi
         } >> "$GITHUB_STEP_SUMMARY"
 
-  # Pre-releases are not added to docs/versions.json, so there is nothing new to publish. The docs
-  # build leaves a draft out, so there is nothing new for a draft either; publishing it by hand
-  # fires the release trigger in docs.yml, which deploys the documentation with it then.
+  # Pre-releases are not added to docs/versions.json, so there is nothing new to publish, and a
+  # preview releases nothing.
   publish-docs:
     name: Publish versioned API documentation
     needs: build-and-release
-    if: needs.build-and-release.outputs.is_prerelease == 'false' && github.event.inputs.publish == 'true'
+    if: ${{ !inputs.preview && needs.build-and-release.outputs.is_prerelease == 'false' }}
     permissions:
       contents: read
       pages: write
