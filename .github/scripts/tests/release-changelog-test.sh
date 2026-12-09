@@ -94,10 +94,11 @@ bump() {
 
 # notes <text>: put hand-written notes under the guidance in [Unreleased].
 notes() {
-  local text="$1"
-  awk -v text="$text" '
+  # Through the environment rather than awk -v, which BWK awk (macOS) refuses
+  # for a value holding a newline.
+  TEXT="$1" awk '
     { print }
-    /commit subjects when the release is made; do not add them by hand\. -->/ { print ""; print text }
+    /commit subjects when the release is made; do not add them by hand\. -->/ { print ""; print ENVIRON["TEXT"] }
   ' CHANGELOG.md > CHANGELOG.md.new && mv CHANGELOG.md.new CHANGELOG.md
 }
 
@@ -360,6 +361,8 @@ if run 0.1.1 n.md; then
   check "33 an entry that only contains 'test' as part of a word kept" grep -qF 'Use time-stamp genTime as attested time' n.md
   check "33 an entry naming headers in another sense kept" grep -qF 'Send signer TSA headers' n.md
   check "33 a breaking entry kept even when it reads like noise" grep -qF 'Drop the test-only signer' n.md
+  check "33 a feature that also adds a test kept" grep -qF 'Add cawg.metadata label and test.' n.md
+  check "33 an entry naming trust 1.x kept" grep -qF 'Read trust 1.1 lists from settings' n.md
   check "31 extract in the new CHANGELOG.md section" test "$(awk '/^## \[0.1.1\]/ { f = 1 } /^## \[0.1.0\]/ { f = 0 } f' CHANGELOG.md | grep -c '^<details>$')" = 1
   check "31 Unreleased left with the guidance only" test "$(unreleased)" = "
 $guidance"
@@ -381,6 +384,57 @@ if C2PA_RS_CHANGELOG="$work/missing-CHANGELOG.md" run 0.1.1 n.md; then
   bad "30 unreadable changelog accepted"
 else
   check "30 unreadable changelog refused" err_has "missing-CHANGELOG.md"
+fi
+
+# 34: a '#' line in a fenced block in the summary is not a heading, so the
+# extract goes after the block, not into it.
+mkrepo "c2paVersion=v0.91.7"
+bump v0.92.2
+c "fix: x (#1)"
+notes '### Changes from c2pa-rs
+
+Set the pin:
+
+```properties
+# gradle.properties
+c2paVersion=v0.92.2
+```
+
+### Upgrading
+
+* Do X.'
+if run 0.1.1 n.md; then
+  check "34 extract placed after a fenced block holding a # line" in_order n.md '# gradle.properties' 'c2paVersion=v0.92.2' '<details>' '</details>' '### Upgrading'
+else
+  bad "34 run: $(cat "$work/err")"
+fi
+
+# 35: a lower-level heading inside the summary belongs to it.
+mkrepo "c2paVersion=v0.91.7"
+bump v0.92.2
+c "fix: x (#1)"
+notes '### Changes from c2pa-rs
+
+#### Validation
+
+Stricter checks.
+
+### Upgrading
+
+* Do X.'
+if run 0.1.1 n.md; then
+  check "35 extract placed after a summary with a #### heading" in_order n.md '#### Validation' 'Stricter checks.' '<details>' '</details>' '### Upgrading'
+else
+  bad "35 run: $(cat "$work/err")"
+fi
+
+# 36: a c2pa-rs changelog with no section for the new pin is refused rather
+# than giving an empty extract.
+moved_repo v0.92.2 v0.92.3
+if run 0.2.0 n.md; then
+  bad "36 changelog without the new pin's section accepted"
+else
+  check "36 changelog without the new pin's section refused" err_has "no section for 0.92.3"
 fi
 
 echo "pass=$pass fail=$fail"

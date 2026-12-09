@@ -40,6 +40,8 @@ _11 November 2026_
 ### Added
 
 * Staple OCSP responses for the signing certificate chain ([#2954](https://github.com/contentauth/c2pa-rs/pull/2954))
+* Add cawg.metadata label and test. ([#3213](https://github.com/contentauth/c2pa-rs/pull/3213))
+* Read trust 1.1 lists from settings ([#3214](https://github.com/contentauth/c2pa-rs/pull/3214))
 
 ### Documented
 

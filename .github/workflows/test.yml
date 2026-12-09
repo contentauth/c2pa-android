@@ -192,7 +192,12 @@ jobs:
   # with release-changelog.sh, and a release cannot be changed once published,
   # so the script is tested on every change rather than at release time.
   changelog-script:
-    runs-on: ubuntu-latest
+    # Release notes are previewed and written on Linux, but contributors run the
+    # tests on macOS, whose BSD awk and sed differ from GNU's.
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
 
     steps:
       - name: Checkout
@@ -201,6 +206,7 @@ jobs:
           ref: ${{ inputs.ref || github.ref }}
 
       - name: Check the scripts with shellcheck
+        if: runner.os == 'Linux'
         run: shellcheck .github/scripts/release-changelog.sh .github/scripts/c2pa-rs-changes.sh .github/scripts/tests/release-changelog-test.sh
 
       # The tests build their own repositories, so this checkout needs no history.

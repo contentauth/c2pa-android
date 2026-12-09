@@ -28,7 +28,8 @@
 #
 # Exit codes:
 #   0  the block, or nothing, is printed
-#   1  usage error, or a changelog could not be read
+#   1  usage error, a changelog could not be read, or the c2pa crate's one
+#      has no section for <to>
 set -euo pipefail
 
 die() {
@@ -86,14 +87,18 @@ awk -v from="${from#v}" -v to="${to#v}" -v base="https://github.com/contentauth/
   }
   # noise: whether an entry is about building, linting or testing c2pa-rs
   # itself, which no consumer of the bindings sees. Matched on the text of
-  # the entry without its PR link; "test" only as a whole word, so "attested" is
-  # not noise.
+  # the entry without its PR link, and on whole words, so "attested" and
+  # "trust 1.1" are not noise. Tests count only where the entry is about the
+  # tests themselves ("in test", "test fixtures"), so a feature that comes
+  # with a test is kept.
   function noise(s,   t) {
     t = tolower(s)
     gsub(/\(\[#[0-9]+\]\([^)]*\)\)/, "", t)
     return t ~ /clippy|release-plz|dbg!|intra-doc|emscripten|wasm|nightly|log::/ ||
-           t ~ /(rust|cargo)( version)? 1\.[0-9]/ ||
-           t ~ /(^|[^a-z])(noop|refactor|bench|benches|test|tests|testing)([^a-z]|$)/
+           t ~ /(^|[^a-z])(rust|cargo)( version)? 1\.[0-9]/ ||
+           t ~ /(^|[^a-z])(noop|refactor|bench|benches|testing)([^a-z]|$)/ ||
+           t ~ /(^|[^a-z])(in|fix|flaky|failing) tests?([^a-z]|$)/ ||
+           t ~ /(^|[^a-z])tests? fixtures?([^a-z]|$)/
   }
   function flush() {
     if (entry == "") return
@@ -138,6 +143,12 @@ awk -v from="${from#v}" -v to="${to#v}" -v base="https://github.com/contentauth/
   }
   END { flush() }
 ' "$tmp/rs.md" "$tmp/ffi.md" > "$tmp/records"
+
+# The c2pa crate's changelog at the new pin's tag always has that version's
+# section. Without it the format has changed under us, and an empty extract
+# would go out as if c2pa-rs had changed nothing.
+grep -qF "$(printf 'H\t%s\t1\t' "${to#v}")" "$tmp/records" \
+  || die "the c2pa-rs changelog at c2pa-${to} has no section for ${to#v}"
 
 # Pass two: drop duplicates and in-range backports, then print newest first.
 awk -F '\t' -v from="$from" -v to="$to" '

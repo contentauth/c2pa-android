@@ -134,23 +134,26 @@ notes=$(awk "$is_guidance_awk"'
 
 # A release that moves the pin says what consumers get from the new c2pa-rs:
 # the notes must hold a summary under this heading, a line that is neither
-# blank nor a comment before the next heading.
+# blank nor a comment before the subsection ends. The subsection ends at the
+# next heading of level 3 or above that is not inside a code fence, so a
+# #### heading or a "# comment" line in a fenced example belongs to it.
 summary_heading='### Changes from c2pa-rs'
 if [ "$pin_moved" = true ]; then
   has_summary=$(awk -v heading="$summary_heading" '
-    $0 == heading       { inside = 1; next }
-    inside && /^#/      { exit }
-    !inside             { next }
-    comment             { if (/-->/) comment = 0; next }
-    /^[[:space:]]*<!--/ { if (!/-->/) comment = 1; next }
-    /[^[:space:]]/      { print "yes"; exit }
+    $0 == heading                    { inside = 1; next }
+    !inside                          { next }
+    /^[[:space:]]*(```|~~~)/         { print "yes"; exit }
+    /^(#|##|###)[ \t]/               { exit }
+    comment                          { if (/-->/) comment = 0; next }
+    /^[[:space:]]*<!--/              { if (!/-->/) comment = 1; next }
+    /[^[:space:]]/                   { print "yes"; exit }
   ' <<< "$notes")
   if [ "$has_summary" != yes ]; then
     die "c2paVersion moved from ${previous_pin} to ${c2pa_version}; write a summary under '${summary_heading}' in [Unreleased]"
   fi
 
   # Below the summary go the c2pa-rs entries for the move, at the end of the
-  # summary's subsection, before the next heading in the notes.
+  # summary's subsection, where the check above ends it.
   extract=$(mktemp)
   trap 'rm -f "$extract"' EXIT
   "$(dirname "$0")/c2pa-rs-changes.sh" "$previous_pin" "$c2pa_version" > "$extract" \
@@ -161,8 +164,9 @@ if [ "$pin_moved" = true ]; then
         while ((getline line < extract) > 0) print line
         done = 1
       }
-      $0 == heading               { inside = 1; print; next }
-      inside && !done && /^#/     { insert(); print ""; print; next }
+      $0 == heading { inside = 1; print; next }
+      inside && !done && /^[[:space:]]*(```|~~~)/ { fence = !fence; print; next }
+      inside && !done && !fence && /^(#|##|###)[ \t]/ { insert(); print ""; print; next }
       { print }
       END { if (inside && !done) { print ""; insert() } }
     ' <<< "$notes")
