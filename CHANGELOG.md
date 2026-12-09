@@ -11,7 +11,10 @@ Until the 1.0.0 version is released, breaking changes bump the minor version (in
 
 <!-- Hand-written notes for the next release go here, chiefly migration
 guidance for breaking changes. The per-change lines are generated from
-commit subjects when the release is made; do not add them by hand. -->
+commit subjects when the release is made; do not add them by hand.
+When a change moves c2paVersion, summarise what consumers gain or must
+change under ### Changes from c2pa-rs; the release adds the c2pa-rs
+entries and fails without the summary. -->
 
 ## [0.1.2](https://github.com/contentauth/c2pa-android/compare/0.1.1...0.1.2)
 _25 November 2026_

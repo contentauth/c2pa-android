@@ -230,5 +230,82 @@ else
   bad "13 run: $(cat "$work/err")"
 fi
 
+# 15 to 22: a release that moves the c2pa-rs pin.
+summary_error="release-changelog: c2paVersion moved from v0.92.0 to v0.92.2; write a summary under '### Changes from c2pa-rs' in [Unreleased]"
+
+# 15: moved, with no summary.
+mkrepo "c2paVersion=v0.92.0"
+bump v0.92.2
+c "fix: x (#1)"
+if run 0.1.1 n.md; then bad "15 moved pin without a summary accepted"; else check "15 moved pin needs a summary" err_has "$summary_error"; fi
+
+# 16: moved, with only a comment under the heading.
+mkrepo "c2paVersion=v0.92.0"
+bump v0.92.2
+c "fix: x (#1)"
+notes "### Changes from c2pa-rs
+
+<!-- todo -->"
+if run 0.1.1 n.md; then bad "16 comment-only summary accepted"; else check "16 comment-only summary refused" err_has "$summary_error"; fi
+
+# 17: moved, with a summary.
+mkrepo "c2paVersion=v0.92.0"
+bump v0.92.2
+c "fix: x (#1)"
+notes "### Changes from c2pa-rs
+
+Trust fixes."
+if run 0.1.1 n.md; then
+  check "17 pin line names the previous pin" grep -qxF 'Pins [c2pa-rs v0.92.2](https://github.com/contentauth/c2pa-rs/releases/tag/c2pa-v0.92.2), up from v0.92.0.' n.md
+  check "17 summary carried" grep -qx 'Trust fixes\.' n.md
+else
+  bad "17 run: $(cat "$work/err")"
+fi
+
+# 18: not moved.
+mkrepo "c2paVersion=v0.92.2"
+c "fix: x (#1)"
+if run 0.1.1 n.md; then
+  check "18 unmoved pin line unchanged" grep -qxF 'Pins [c2pa-rs v0.92.2](https://github.com/contentauth/c2pa-rs/releases/tag/c2pa-v0.92.2).' n.md
+  check "18 no extract" absent '<details>' n.md
+else
+  bad "18 run: $(cat "$work/err")"
+fi
+
+# 19: a downgrade.
+mkrepo "c2paVersion=v0.92.0"
+bump v0.91.7
+c "fix: x (#1)"
+notes "### Changes from c2pa-rs
+
+Back."
+if run 0.1.1 n.md; then bad "19 downgrade accepted"; else check "19 downgrade refused" err_has "lower than"; fi
+
+# 20: no stable tag before HEAD.
+mkrepo "c2paVersion=v0.92.0"
+git tag -d 0.1.0 > /dev/null
+bump v0.92.2
+c "fix: x (#1)"
+if run 0.1.1 n.md; then
+  check "20 no stable tag: no previous pin" absent 'up from' n.md
+else
+  bad "20 run: $(cat "$work/err")"
+fi
+
+# 21: the previous pin written with spaces.
+mkrepo "c2paVersion = v0.92.0 "
+bump v0.92.2
+c "fix: x (#1)"
+if run 0.1.1 n.md; then bad "21 spaced previous pin: moved pin without a summary accepted"; else check "21 spaced previous pin read" err_has "$summary_error"; fi
+
+# 22: a shallow clone has no tags to find the previous pin from.
+mkrepo "c2paVersion=v0.92.0"
+bump v0.92.2
+c "fix: x (#1)"
+shallow="$(mktemp -d "$work/shallow.XXXX")"
+git clone -q --depth 1 "file://$PWD" "$shallow/repo" 2> /dev/null
+cd "$shallow/repo" || exit 1
+if run 0.1.1 n.md; then bad "22 shallow clone accepted"; else check "22 shallow clone refused" err_has "full history"; fi
+
 echo "pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]
