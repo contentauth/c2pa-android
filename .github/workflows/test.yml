@@ -187,3 +187,24 @@ jobs:
           path: |
             library/build/reports/lint-results-*.html
             example-app/app/build/reports/lint-results-*.html
+
+  # The release workflow writes each release's CHANGELOG.md section and notes
+  # with release-changelog.sh, and a release cannot be changed once published,
+  # so the script is tested on every change rather than at release time.
+  changelog-script:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+
+      - name: Check the scripts with shellcheck
+        run: shellcheck .github/scripts/release-changelog.sh .github/scripts/tests/release-changelog-test.sh
+
+      # The tests build their own repositories, so this checkout needs no history.
+      - name: Test the changelog script
+        env:
+          GIT_CLIFF: pipx run --spec git-cliff==2.14.2 git-cliff
+        run: bash .github/scripts/tests/release-changelog-test.sh
