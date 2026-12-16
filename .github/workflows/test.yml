@@ -13,7 +13,7 @@ on:
   workflow_call:
     inputs:
       ref:
-        description: "Git ref to test. Defaults to the triggering ref."
+        description: "Git ref to test. Defaults to the commit that triggered the run."
         required: false
         default: ""
         type: string
@@ -39,7 +39,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.ref || github.ref }}
+          ref: ${{ inputs.ref || github.sha }}
 
       - name: Resolve JDK version
         id: java
@@ -144,7 +144,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.ref || github.ref }}
+          ref: ${{ inputs.ref || github.sha }}
 
       # Cheap and toolchain-free, so it runs before the SDK setup below.
       - name: Check C2PA target lists agree
