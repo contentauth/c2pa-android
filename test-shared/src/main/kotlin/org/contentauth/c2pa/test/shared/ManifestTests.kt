@@ -414,8 +414,8 @@ abstract class ManifestTests : TestBase() {
                 val textSelectorRange = TextSelectorRange(selector = textSelector)
                 val text = Text(selectors = listOf(textSelectorRange))
 
-                // Verify all objects initialized
-                val allInitialized = listOf(
+                // Every constructor above returned, which is what this test checks.
+                val initialized = listOf(
                     ingredient,
                     statusCodes,
                     metadata,
@@ -432,22 +432,13 @@ abstract class ManifestTests : TestBase() {
                     frame,
                     textSelectorRange,
                     text,
-                ).all { it != null }
-
-                if (allInitialized) {
-                    TestResult(
-                        "Manifest Mass Init",
-                        true,
-                        "All objects initialize correctly",
-                        "16 types successfully initialized",
-                    )
-                } else {
-                    TestResult(
-                        "Manifest Mass Init",
-                        false,
-                        "Some objects failed to initialize",
-                    )
-                }
+                )
+                TestResult(
+                    "Manifest Mass Init",
+                    true,
+                    "All objects initialize correctly",
+                    "${initialized.size} types successfully initialized",
+                )
             } catch (e: Exception) {
                 TestResult(
                     "Manifest Mass Init",
