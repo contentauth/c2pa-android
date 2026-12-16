@@ -124,7 +124,12 @@ signing-server-build:
 	@./gradlew :signing-server:build
 	@echo "Signing server build completed"
 
-# Start the signing server in the background
+# Start the signing server in the background.
+# The recipe is one shell, so finding the server already running ends it: in separate lines
+# that exit 0 ended only its own line, and the port check below then failed on our own server.
+# Another server on the port would answer the health check in place of this one, so a busy
+# port is refused. The target returns only once the server answers, so tests that need it
+# run rather than skip.
 signing-server-start: signing-server-build
 	@if [ -f $(SIGNING_SERVER_PID_FILE) ]; then \
 		PID=$$(cat $(SIGNING_SERVER_PID_FILE)); \
@@ -132,18 +137,16 @@ signing-server-start: signing-server-build
 			echo "Signing server already running with PID $$PID"; \
 			exit 0; \
 		fi; \
-	fi
-	@# Another server on the port would answer the health check below in place of this one.
-	@if [ "$$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/ 2>/dev/null)" != "000" ]; then \
+	fi; \
+	if [ "$$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/ 2>/dev/null)" != "000" ]; then \
 		echo "Port 8080 is already in use by another server. Stop it first; to see what it is:"; \
 		echo "  lsof -nP -iTCP:8080 -sTCP:LISTEN"; \
 		exit 1; \
-	fi
-	@echo "Starting signing server on port 8080..."
-	@BEARER_TOKEN=test-12345 SIGNING_SERVER_URL=http://10.0.2.2:8080 nohup ./gradlew :signing-server:run > signing-server.log 2>&1 & \
-		echo $$! > $(SIGNING_SERVER_PID_FILE)
-	@# Return only once the server answers, so tests that need it run rather than skip.
-	@PID=$$(cat $(SIGNING_SERVER_PID_FILE)); \
+	fi; \
+	echo "Starting signing server on port 8080..."; \
+	BEARER_TOKEN=test-12345 SIGNING_SERVER_URL=http://10.0.2.2:8080 nohup ./gradlew :signing-server:run > signing-server.log 2>&1 & \
+	PID=$$!; \
+	echo $$PID > $(SIGNING_SERVER_PID_FILE); \
 	for i in $$(seq 1 $(SIGNING_SERVER_START_TIMEOUT)); do \
 		if curl -sf http://localhost:8080/health > /dev/null 2>&1; then \
 			echo "Signing server started (PID: $$PID)"; \
