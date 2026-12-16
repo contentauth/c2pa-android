@@ -229,7 +229,7 @@ class Signer internal constructor(internal var ptr: Long) : Closeable {
     fun reserveSize(): Int {
         val size = reserveSizeNative(ptr)
         if (size < 0) {
-            throw C2PAError.Api(C2PA.getError() ?: "Failed to get reserve size")
+            throw nativeError("Failed to get reserve size")
         }
         if (size > Int.MAX_VALUE) {
             throw C2PAError.Api("Reserve size too large: $size")
@@ -270,7 +270,7 @@ class Signer internal constructor(internal var ptr: Long) : Closeable {
     fun withOcspResponse(response: ByteArray): Signer {
         val handle = withOcspResponseNative(ptr, response)
         if (handle == 0L) {
-            throw C2PAError.Api(C2PA.getError() ?: "Failed to staple OCSP response")
+            throw nativeError("Failed to staple OCSP response")
         }
         ptr = handle
         return this

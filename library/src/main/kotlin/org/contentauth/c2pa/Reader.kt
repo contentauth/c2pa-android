@@ -203,7 +203,7 @@ class Reader internal constructor(private var ptr: Long) : Closeable {
         val newPtr = withStreamNative(ptr, format.toNativeUtf8(), stream.rawPtr)
         if (newPtr == 0L) {
             ptr = 0
-            throw C2PAError.Api(C2PA.getError() ?: "Failed to configure reader with stream")
+            throw nativeError("Failed to configure reader with stream")
         }
         ptr = newPtr
         return this
@@ -232,7 +232,7 @@ class Reader internal constructor(private var ptr: Long) : Closeable {
         val newPtr = withFragmentNative(ptr, format.toNativeUtf8(), stream.rawPtr, fragment.rawPtr)
         if (newPtr == 0L) {
             ptr = 0
-            throw C2PAError.Api(C2PA.getError() ?: "Failed to configure reader with fragment")
+            throw nativeError("Failed to configure reader with fragment")
         }
         ptr = newPtr
         return this
@@ -264,7 +264,7 @@ class Reader internal constructor(private var ptr: Long) : Closeable {
     fun json(): String {
         val json = toJsonNative(ptr)?.fromNativeUtf8()
         if (json == null) {
-            throw C2PAError.Api(C2PA.getError() ?: "Failed to convert to JSON")
+            throw nativeError("Failed to convert to JSON")
         }
         return json
     }
@@ -295,7 +295,7 @@ class Reader internal constructor(private var ptr: Long) : Closeable {
     fun detailedJson(): String {
         val json = toDetailedJsonNative(ptr)?.fromNativeUtf8()
         if (json == null) {
-            throw C2PAError.Api(C2PA.getError() ?: "Failed to convert to detailed JSON")
+            throw nativeError("Failed to convert to detailed JSON")
         }
         return json
     }
@@ -317,7 +317,7 @@ class Reader internal constructor(private var ptr: Long) : Closeable {
     fun crJSON(): String {
         val json = crjsonNative(ptr)?.fromNativeUtf8()
         if (json == null) {
-            throw C2PAError.Api(C2PA.getError() ?: "Failed to convert to crJSON")
+            throw nativeError("Failed to convert to crJSON")
         }
         return json
     }
@@ -399,7 +399,7 @@ class Reader internal constructor(private var ptr: Long) : Closeable {
     fun resource(uri: String, to: Stream) {
         val result = resourceToStreamNative(ptr, uri.toNativeUtf8(), to.rawPtr)
         if (result < 0) {
-            throw C2PAError.Api(C2PA.getError() ?: "Failed to write resource")
+            throw nativeError("Failed to write resource")
         }
     }
 

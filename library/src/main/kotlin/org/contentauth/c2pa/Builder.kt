@@ -319,7 +319,7 @@ class Builder internal constructor(private var ptr: Long) : Closeable {
         val newPtr = withDefinitionNative(ptr, manifestJSON.toNativeUtf8())
         if (newPtr == 0L) {
             ptr = 0
-            throw C2PAError.Api(C2PA.getError() ?: "Failed to set builder definition")
+            throw nativeError("Failed to set builder definition")
         }
         ptr = newPtr
         return this
@@ -342,7 +342,7 @@ class Builder internal constructor(private var ptr: Long) : Closeable {
         val newPtr = withArchiveNative(ptr, archive.rawPtr)
         if (newPtr == 0L) {
             ptr = 0
-            throw C2PAError.Api(C2PA.getError() ?: "Failed to set builder archive")
+            throw nativeError("Failed to set builder archive")
         }
         ptr = newPtr
         return this
@@ -372,7 +372,7 @@ class Builder internal constructor(private var ptr: Long) : Closeable {
     fun setIntent(intent: BuilderIntent): Builder {
         val result = setIntentNative(ptr, intent.toNativeIntent(), intent.toNativeDigitalSourceType())
         if (result < 0) {
-            throw C2PAError.Api(C2PA.getError() ?: "Failed to set intent")
+            throw nativeError("Failed to set intent")
         }
         return this
     }
@@ -401,7 +401,7 @@ class Builder internal constructor(private var ptr: Long) : Closeable {
     fun addAction(action: Action): Builder {
         val result = addActionNative(ptr, action.toJson().toNativeUtf8())
         if (result < 0) {
-            throw C2PAError.Api(C2PA.getError() ?: "Failed to add action")
+            throw nativeError("Failed to add action")
         }
         return this
     }
@@ -427,7 +427,7 @@ class Builder internal constructor(private var ptr: Long) : Closeable {
     fun setRemoteURL(url: String): Builder {
         val result = setRemoteUrlNative(ptr, url.toNativeUtf8())
         if (result < 0) {
-            throw C2PAError.Api(C2PA.getError() ?: "Failed to set remote URL")
+            throw nativeError("Failed to set remote URL")
         }
         return this
     }
@@ -451,7 +451,7 @@ class Builder internal constructor(private var ptr: Long) : Closeable {
     fun setLabel(label: String): Builder {
         val result = setLabelNative(ptr, label.toNativeUtf8())
         if (result < 0) {
-            throw C2PAError.Api(C2PA.getError() ?: "Failed to set label")
+            throw nativeError("Failed to set label")
         }
         return this
     }
@@ -470,7 +470,7 @@ class Builder internal constructor(private var ptr: Long) : Closeable {
         val out = arrayOfNulls<ByteArray>(1)
         val result = labelNative(ptr, out)
         if (result < 0) {
-            throw C2PAError.Api(C2PA.getError() ?: "Failed to get label")
+            throw nativeError("Failed to get label")
         }
         return out[0]?.fromNativeUtf8()
     }
@@ -489,7 +489,7 @@ class Builder internal constructor(private var ptr: Long) : Closeable {
     fun setBasePath(path: String): Builder {
         val result = setBasePathNative(ptr, path.toNativeUtf8())
         if (result < 0) {
-            throw C2PAError.Api(C2PA.getError() ?: "Failed to set base path")
+            throw nativeError("Failed to set base path")
         }
         return this
     }
@@ -506,7 +506,7 @@ class Builder internal constructor(private var ptr: Long) : Closeable {
     fun addResource(uri: String, stream: Stream): Builder {
         val result = addResourceNative(ptr, uri.toNativeUtf8(), stream.rawPtr)
         if (result < 0) {
-            throw C2PAError.Api(C2PA.getError() ?: "Failed to add resource")
+            throw nativeError("Failed to add resource")
         }
         return this
     }
@@ -525,7 +525,7 @@ class Builder internal constructor(private var ptr: Long) : Closeable {
         val result =
             addIngredientFromStreamNative(ptr, ingredientJSON.toNativeUtf8(), format.toNativeUtf8(), source.rawPtr)
         if (result < 0) {
-            throw C2PAError.Api(C2PA.getError() ?: "Failed to add ingredient")
+            throw nativeError("Failed to add ingredient")
         }
         return this
     }
@@ -546,7 +546,7 @@ class Builder internal constructor(private var ptr: Long) : Closeable {
     fun addIngredientFromArchive(archive: Stream): Builder {
         val result = addIngredientFromArchiveNative(ptr, archive.rawPtr)
         if (result < 0) {
-            throw C2PAError.Api(C2PA.getError() ?: "Failed to add ingredient from archive")
+            throw nativeError("Failed to add ingredient from archive")
         }
         return this
     }
@@ -564,7 +564,7 @@ class Builder internal constructor(private var ptr: Long) : Closeable {
     fun toArchive(dest: Stream) {
         val result = toArchiveNative(ptr, dest.rawPtr)
         if (result < 0) {
-            throw C2PAError.Api(C2PA.getError() ?: "Failed to write archive")
+            throw nativeError("Failed to write archive")
         }
     }
 
@@ -585,7 +585,7 @@ class Builder internal constructor(private var ptr: Long) : Closeable {
     fun writeIngredientArchive(ingredientId: String, dest: Stream) {
         val result = writeIngredientArchiveNative(ptr, ingredientId.toNativeUtf8(), dest.rawPtr)
         if (result < 0) {
-            throw C2PAError.Api(C2PA.getError() ?: "Failed to write ingredient archive")
+            throw nativeError("Failed to write ingredient archive")
         }
     }
 
@@ -606,7 +606,7 @@ class Builder internal constructor(private var ptr: Long) : Closeable {
     @Throws(C2PAError::class)
     fun sign(format: String, source: Stream, dest: Stream, signer: Signer): SignResult =
         signNative(ptr, format.toNativeUtf8(), source.rawPtr, dest.rawPtr, signer.ptr)
-            ?: throw C2PAError.Api(C2PA.getError() ?: "Failed to sign")
+            ?: throw nativeError("Failed to sign")
 
     /**
      * Signs the manifest using the signer configured on the builder's [C2PAContext] — either set
@@ -627,7 +627,7 @@ class Builder internal constructor(private var ptr: Long) : Closeable {
     @Throws(C2PAError::class)
     fun signWithContext(format: String, source: Stream, dest: Stream): SignResult =
         signWithContextNative(ptr, format.toNativeUtf8(), source.rawPtr, dest.rawPtr)
-            ?: throw C2PAError.Api(C2PA.getError() ?: "Failed to sign with context")
+            ?: throw nativeError("Failed to sign with context")
 
     /**
      * Signs the manifest and returns embeddable manifest bytes for caller-managed embedding.
@@ -644,7 +644,7 @@ class Builder internal constructor(private var ptr: Long) : Closeable {
     @Throws(C2PAError::class)
     fun signEmbeddable(format: String): ByteArray =
         signEmbeddableNative(ptr, format.toNativeUtf8())
-            ?: throw C2PAError.Api(C2PA.getError() ?: "Failed to sign embeddable")
+            ?: throw nativeError("Failed to sign embeddable")
 
     /**
      * Returns the composed placeholder manifest bytes for the given format.
@@ -660,7 +660,7 @@ class Builder internal constructor(private var ptr: Long) : Closeable {
     @Throws(C2PAError::class)
     fun placeholder(format: String): ByteArray =
         placeholderNative(ptr, format.toNativeUtf8())
-            ?: throw C2PAError.Api(C2PA.getError() ?: "Failed to create placeholder")
+            ?: throw nativeError("Failed to create placeholder")
 
     /**
      * Wraps raw manifest bytes into the block that an asset of the given format embeds.
@@ -680,7 +680,7 @@ class Builder internal constructor(private var ptr: Long) : Closeable {
     @Throws(C2PAError::class)
     fun composeManifest(format: String, manifestBytes: ByteArray): ByteArray =
         composeManifestNative(ptr, format.toNativeUtf8(), manifestBytes)
-            ?: throw C2PAError.Api(C2PA.getError() ?: "Failed to compose manifest")
+            ?: throw nativeError("Failed to compose manifest")
 
     /**
      * Returns whether a placeholder manifest is required for the given format.
@@ -693,7 +693,7 @@ class Builder internal constructor(private var ptr: Long) : Closeable {
     fun needsPlaceholder(format: String): Boolean {
         val result = needsPlaceholderNative(ptr, format.toNativeUtf8())
         if (result < 0) {
-            throw C2PAError.Api(C2PA.getError() ?: "Failed to determine placeholder requirement")
+            throw nativeError("Failed to determine placeholder requirement")
         }
         return result == 1
     }
@@ -717,7 +717,7 @@ class Builder internal constructor(private var ptr: Long) : Closeable {
         }
         val result = setDataHashExclusionsNative(ptr, flat)
         if (result < 0) {
-            throw C2PAError.Api(C2PA.getError() ?: "Failed to set data hash exclusions")
+            throw nativeError("Failed to set data hash exclusions")
         }
         return this
     }
@@ -736,7 +736,7 @@ class Builder internal constructor(private var ptr: Long) : Closeable {
     fun setFixedSizeMerkle(fixedSizeKb: Long): Builder {
         val result = setFixedSizeMerkleNative(ptr, fixedSizeKb)
         if (result < 0) {
-            throw C2PAError.Api(C2PA.getError() ?: "Failed to set fixed size merkle")
+            throw nativeError("Failed to set fixed size merkle")
         }
         return this
     }
@@ -757,7 +757,7 @@ class Builder internal constructor(private var ptr: Long) : Closeable {
     fun hashMdatBytes(mdatId: Long, data: ByteArray, largeSize: Boolean): Builder {
         val result = hashMdatBytesNative(ptr, mdatId, data, largeSize)
         if (result < 0) {
-            throw C2PAError.Api(C2PA.getError() ?: "Failed to hash mdat bytes")
+            throw nativeError("Failed to hash mdat bytes")
         }
         return this
     }
@@ -776,7 +776,7 @@ class Builder internal constructor(private var ptr: Long) : Closeable {
     fun updateHashFromStream(format: String, stream: Stream): Builder {
         val result = updateHashFromStreamNative(ptr, format.toNativeUtf8(), stream.rawPtr)
         if (result < 0) {
-            throw C2PAError.Api(C2PA.getError() ?: "Failed to update hash from stream")
+            throw nativeError("Failed to update hash from stream")
         }
         return this
     }
@@ -792,7 +792,7 @@ class Builder internal constructor(private var ptr: Long) : Closeable {
     fun hashType(format: String): HashType {
         val result = hashTypeNative(ptr, format.toNativeUtf8())
         if (result < 0) {
-            throw C2PAError.Api(C2PA.getError() ?: "Failed to determine hash type")
+            throw nativeError("Failed to determine hash type")
         }
         return HashType.fromValue(result)
     }
