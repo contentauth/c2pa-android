@@ -169,6 +169,7 @@ private suspend fun runAllTests(context: Context): List<TestResult> = withContex
     results.add(coreTests.testErrorEnumCoverage())
     results.add(coreTests.testReaderDetailedJson())
     results.add(coreTests.testReaderIsEmbedded())
+    results.add(coreTests.testNativeErrorKind())
 
     // Stream Tests
     val streamTests = AppStreamTests(context)

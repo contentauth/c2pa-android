@@ -20,7 +20,9 @@ import kotlinx.coroutines.withContext
 import org.contentauth.c2pa.Builder
 import org.contentauth.c2pa.ByteArrayStream
 import org.contentauth.c2pa.C2PA
+import org.contentauth.c2pa.C2PAContext
 import org.contentauth.c2pa.C2PAError
+import org.contentauth.c2pa.NativeErrorKind
 import org.contentauth.c2pa.Reader
 import org.contentauth.c2pa.Signer
 import org.contentauth.c2pa.SignerInfo
@@ -615,6 +617,95 @@ abstract class CoreTests : TestBase() {
                     )
                 }
             }
+        }
+    }
+
+    /**
+     * Tests that a native error's kind resolves from its message, and that an asset without a
+     * manifest is reported as [NativeErrorKind.MANIFEST_NOT_FOUND] on every read path.
+     */
+    suspend fun testNativeErrorKind(): TestResult = withContext(Dispatchers.IO) {
+        runTest("Native Error Kind") {
+            val failures = mutableListOf<String>()
+            val details = mutableListOf<String>()
+
+            // Resolution from messages.
+            NativeErrorKind.entries.filter { NativeErrorKind.fromMessage("${it.prefix}: x") != it }
+                .forEach { failures += "${it.prefix}: x does not resolve to $it" }
+            if (NativeErrorKind.fromMessage("AssertionNotFound: x") != NativeErrorKind.ASSERTION_NOT_FOUND) {
+                failures += "AssertionNotFound resolves to the shorter Assertion"
+            }
+            listOf("NoSuchKind: x", "ManifestNotFound", " ManifestNotFound: x").forEach { message ->
+                NativeErrorKind.fromMessage(message)?.let { failures += "'$message' resolves to $it" }
+            }
+
+            fun apiErrorOf(block: () -> Unit): C2PAError.Api? = try {
+                block()
+                null
+            } catch (e: C2PAError.Api) {
+                e
+            }
+
+            // An asset without a manifest, on each read path.
+            val unsigned = loadResourceAsBytes("pexels_asadphoto_457882")
+            val file = File(getContext().cacheDir, "native-error-kind.jpg")
+            try {
+                file.writeBytes(unsigned)
+                val paths = listOf(
+                    "C2PA.readFile" to { C2PA.readFile(file.absolutePath); Unit },
+                    "Reader.fromStream" to {
+                        ByteArrayStream(unsigned).use { Reader.fromStream("image/jpeg", it).close() }
+                    },
+                    "Reader.withStream" to {
+                        C2PAContext.create().use { context ->
+                            ByteArrayStream(unsigned).use { stream ->
+                                Reader.fromContext(context).withStream("image/jpeg", stream).close()
+                            }
+                        }
+                    },
+                )
+                paths.forEach { (path, read) ->
+                    val error = apiErrorOf(read)
+                    details += "$path: ${error?.kind} (${error?.message})"
+                    if (error?.kind != NativeErrorKind.MANIFEST_NOT_FOUND) {
+                        failures += "$path: expected MANIFEST_NOT_FOUND, got ${error?.kind} (${error?.message})"
+                    } else if (!error.message.startsWith("ManifestNotFound:")) {
+                        failures += "$path: message does not start with ManifestNotFound: (${error.message})"
+                    }
+                }
+            } finally {
+                file.delete()
+            }
+
+            // A native failure of another kind. The bytes must not look like any container: the
+            // native reader sniffs the stream and overrides the format hint when it recognises one.
+            val unsupported = apiErrorOf {
+                ByteArrayStream("not a media file".toByteArray()).use {
+                    Reader.fromStream("application/x-unsupported", it).close()
+                }
+            }
+            details += "unsupported format: ${unsupported?.kind} (${unsupported?.message})"
+            if (unsupported?.kind != NativeErrorKind.NOT_SUPPORTED) {
+                failures += "unsupported format: expected NOT_SUPPORTED, got ${unsupported?.kind}"
+            }
+
+            // An error raised by the library itself has no native kind.
+            val missingFile = apiErrorOf { C2PA.readFile(File(getContext().cacheDir, "no-such-file.jpg").absolutePath) }
+            details += "missing file: ${missingFile?.kind} (${missingFile?.message})"
+            if (missingFile == null || missingFile.kind != null) {
+                failures += "missing file: expected an Api error with no kind, got ${missingFile?.kind}"
+            }
+
+            TestResult(
+                "Native Error Kind",
+                failures.isEmpty(),
+                if (failures.isEmpty()) {
+                    "Native error kinds resolve, and a missing manifest is MANIFEST_NOT_FOUND on every read path"
+                } else {
+                    "Native error kind mismatches: $failures"
+                },
+                details.joinToString("\n"),
+            )
         }
     }
 }

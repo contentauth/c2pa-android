@@ -203,6 +203,12 @@ import org.contentauth.c2pa.*
 try {
     val manifest = C2PA.readFile("/path/to/image.jpg")
     println("Manifest: $manifest")
+} catch (e: C2PAError.Api) {
+    if (e.kind == NativeErrorKind.MANIFEST_NOT_FOUND) {
+        println("No Content Credentials")
+    } else {
+        println("Error reading manifest: $e")
+    }
 } catch (e: C2PAError) {
     println("Error reading manifest: $e")
 }
