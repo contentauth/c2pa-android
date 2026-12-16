@@ -33,7 +33,7 @@ library: setup download-binaries
 # If signing server tests are included, start the server first with: make signing-server-start
 tests:
 	@echo "Running all instrumented tests..."
-	@./gradlew :library:connectedDebugAndroidTest :test-app:app:connectedDebugAndroidTest $(C2PA_ARCHIVE_FLAGS)
+	@./gradlew :library:connectedDebugAndroidTest :test-app:app:connectedDebugAndroidTest $(C2PA_ARCHIVE_FLAGS) $(TEST_ARGS)
 
 # Generate code coverage report (requires device/emulator)
 coverage:
@@ -115,13 +115,21 @@ docs-clean:
 # File to store the server PID
 SIGNING_SERVER_PID_FILE := .signing-server.pid
 
+# Seconds signing-server-start waits for the server to answer /health
+SIGNING_SERVER_START_TIMEOUT ?= 120
+
 # Build the signing server (downloads native libs and compiles JNI)
 signing-server-build:
 	@echo "Building signing server..."
 	@./gradlew :signing-server:build
 	@echo "Signing server build completed"
 
-# Start the signing server in the background
+# Start the signing server in the background.
+# The recipe is one shell, so finding the server already running ends it: in separate lines
+# that exit 0 ended only its own line, and the port check below then failed on our own server.
+# Another server on the port would answer the health check in place of this one, so a busy
+# port is refused. The target returns only once the server answers, so tests that need it
+# run rather than skip.
 signing-server-start: signing-server-build
 	@if [ -f $(SIGNING_SERVER_PID_FILE) ]; then \
 		PID=$$(cat $(SIGNING_SERVER_PID_FILE)); \
@@ -129,10 +137,30 @@ signing-server-start: signing-server-build
 			echo "Signing server already running with PID $$PID"; \
 			exit 0; \
 		fi; \
-	fi
-	@echo "Starting signing server on port 8080..."
-	@BEARER_TOKEN=test-12345 SIGNING_SERVER_URL=http://10.0.2.2:8080 nohup ./gradlew :signing-server:run > signing-server.log 2>&1 & \
-		echo $$! > $(SIGNING_SERVER_PID_FILE)
+	fi; \
+	if [ "$$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/ 2>/dev/null)" != "000" ]; then \
+		echo "Port 8080 is already in use by another server. Stop it first; to see what it is:"; \
+		echo "  lsof -nP -iTCP:8080 -sTCP:LISTEN"; \
+		exit 1; \
+	fi; \
+	echo "Starting signing server on port 8080..."; \
+	BEARER_TOKEN=test-12345 SIGNING_SERVER_URL=http://10.0.2.2:8080 nohup ./gradlew :signing-server:run > signing-server.log 2>&1 & \
+	PID=$$!; \
+	echo $$PID > $(SIGNING_SERVER_PID_FILE); \
+	for i in $$(seq 1 $(SIGNING_SERVER_START_TIMEOUT)); do \
+		if curl -sf http://localhost:8080/health > /dev/null 2>&1; then \
+			echo "Signing server started (PID: $$PID)"; \
+			echo "Server logs: tail -f signing-server.log"; \
+			exit 0; \
+		fi; \
+		if ! ps -p $$PID > /dev/null 2>&1; then break; fi; \
+		sleep 1; \
+	done; \
+	echo "Signing server failed to start. Last log lines:"; \
+	tail -20 signing-server.log; \
+	kill $$PID > /dev/null 2>&1; \
+	rm -f $(SIGNING_SERVER_PID_FILE); \
+	exit 1
 
 # Run signing server in foreground (for development)
 signing-server-run:
@@ -141,19 +169,6 @@ signing-server-run:
 		exit 1; \
 	fi
 	./gradlew :signing-server:build && BEARER_TOKEN=test-12345 SIGNING_SERVER_URL=http://localhost:8080 ./gradlew :signing-server:run
-	@echo "Waiting for server to start..."
-	@for i in {1..10}; do \
-		if curl -s http://localhost:8080/health > /dev/null 2>&1; then \
-			echo "Signing server started successfully (PID: $$(cat $(SIGNING_SERVER_PID_FILE)))"; \
-			echo "Server logs: tail -f signing-server.log"; \
-			exit 0; \
-		fi; \
-		echo "  Waiting... ($$i/10)"; \
-		sleep 2; \
-	done; \
-	echo "Failed to start signing server"; \
-	rm -f $(SIGNING_SERVER_PID_FILE); \
-	exit 1
 
 # Stop the signing server
 signing-server-stop:
@@ -200,7 +215,9 @@ signing-server-logs:
 # Run all tests with automatic signing server management and generate coverage
 tests-with-server: signing-server-start
 	@echo "Running all tests with signing server..."
-	@$(MAKE) tests || ($(MAKE) signing-server-stop; exit 1)
+	@# With the server started, a test that cannot reach it fails rather than skips.
+	@$(MAKE) tests TEST_ARGS="-Pandroid.testInstrumentationRunnerArguments.requireSigningServer=true" \
+		|| ($(MAKE) signing-server-stop; exit 1)
 	@echo "Generating coverage reports..."
 	@./gradlew :library:createDebugAndroidTestCoverageReport :library:jacocoInstrumentedTestReport || ($(MAKE) signing-server-stop; exit 1)
 	@$(MAKE) signing-server-stop

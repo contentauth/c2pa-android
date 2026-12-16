@@ -67,6 +67,7 @@ class CertificateSigningService {
                 issuer = rootSubject,
                 publicKey = rootKeyPair.public,
                 signerKey = rootCAPrivateKey,
+                issuerPublicKey = rootKeyPair.public,
                 isCA = true,
                 pathLenConstraint = 1,
                 validityDays = 3650, // 10 years
@@ -83,9 +84,10 @@ class CertificateSigningService {
         intermediateCA =
             generateCertificate(
                 subject = intermediateSubject,
-                issuer = X500Name(rootCA.subjectX500Principal.name),
+                issuer = X500Name.getInstance(rootCA.subjectX500Principal.encoded),
                 publicKey = intermediateKeyPair.public,
                 signerKey = rootCAPrivateKey,
+                issuerPublicKey = rootCA.publicKey,
                 isCA = true,
                 pathLenConstraint = 0,
                 validityDays = 1825, // 5 years
@@ -104,9 +106,10 @@ class CertificateSigningService {
         val certificate =
             generateCertificate(
                 subject = subject,
-                issuer = X500Name(intermediateCA.subjectX500Principal.name),
+                issuer = X500Name.getInstance(intermediateCA.subjectX500Principal.encoded),
                 publicKey = publicKey,
                 signerKey = intermediateCAPrivateKey,
+                issuerPublicKey = intermediateCA.publicKey,
                 isCA = false,
                 pathLenConstraint = null,
                 validityDays = 365, // 1 year
@@ -142,9 +145,10 @@ class CertificateSigningService {
         val certificate =
             generateCertificate(
                 subject = subject,
-                issuer = X500Name(intermediateCA.subjectX500Principal.name),
+                issuer = X500Name.getInstance(intermediateCA.subjectX500Principal.encoded),
                 publicKey = keyPair.public,
                 signerKey = intermediateCAPrivateKey,
+                issuerPublicKey = intermediateCA.publicKey,
                 isCA = false,
                 pathLenConstraint = null,
                 validityDays = 1, // 1 day
@@ -161,6 +165,34 @@ class CertificateSigningService {
         return certificateChain to keyPair.private
     }
 
+    /**
+     * Issues a time-stamping certificate from the test intermediate CA, for a [TimeStampAuthority].
+     *
+     * The certificate carries `id-kp-timeStamping` as its only extended key usage, marked
+     * critical as RFC 3161 requires.
+     */
+    fun issueTimeStampingCredential(validityDays: Int = 365): TimeStampingCredential {
+        val keyPair = generateKeyPair()
+        val certificate =
+            generateCertificate(
+                subject = X500Name("CN=C2PA Test TSA, O=C2PA Signing Server, OU=FOR TESTING ONLY, C=US"),
+                issuer = X500Name.getInstance(intermediateCA.subjectX500Principal.encoded),
+                publicKey = keyPair.public,
+                signerKey = intermediateCAPrivateKey,
+                issuerPublicKey = intermediateCA.publicKey,
+                isCA = false,
+                pathLenConstraint = null,
+                validityDays = validityDays,
+                extendedKeyUsage = KeyPurposeId.id_kp_timeStamping,
+                criticalExtendedKeyUsage = true,
+            )
+        return TimeStampingCredential(
+            certificate = certificate,
+            privateKey = keyPair.private,
+            chain = listOf(certificate, intermediateCA, rootCA),
+        )
+    }
+
     private fun generateKeyPair(): KeyPair {
         val keyGen = KeyPairGenerator.getInstance("EC", "BC")
         keyGen.initialize(ECGenParameterSpec("secp256r1"))
@@ -172,9 +204,12 @@ class CertificateSigningService {
         issuer: X500Name,
         publicKey: PublicKey,
         signerKey: PrivateKey,
+        issuerPublicKey: PublicKey,
         isCA: Boolean,
         pathLenConstraint: Int?,
         validityDays: Int,
+        extendedKeyUsage: KeyPurposeId = KeyPurposeId.id_kp_emailProtection,
+        criticalExtendedKeyUsage: Boolean = false,
     ): X509Certificate {
         val now = Date()
         val notBefore = Date(now.time - 300000) // 5 minutes ago to avoid clock skew issues
@@ -207,7 +242,7 @@ class CertificateSigningService {
             certBuilder.addExtension(
                 Extension.authorityKeyIdentifier,
                 false,
-                extUtils.createAuthorityKeyIdentifier(publicKey),
+                extUtils.createAuthorityKeyIdentifier(issuerPublicKey),
             )
         }
 
@@ -237,11 +272,10 @@ class CertificateSigningService {
 
         // Extended Key Usage for end-entity certificates
         if (!isCA) {
-            val usages = listOf(KeyPurposeId.id_kp_emailProtection)
             certBuilder.addExtension(
                 Extension.extendedKeyUsage,
-                false,
-                ExtendedKeyUsage(usages.toTypedArray()),
+                criticalExtendedKeyUsage,
+                ExtendedKeyUsage(extendedKeyUsage),
             )
         }
 

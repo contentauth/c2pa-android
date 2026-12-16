@@ -54,7 +54,7 @@ class C2PAConfigurationController {
             val configuration =
                 C2PAConfiguration(
                     algorithm = "es256",
-                    timestampUrl = "http://timestamp.digicert.com",
+                    timestampUrl = "$serverURL/api/v1/timestamp",
                     signingUrl = signingURL,
                     certificateChain = encodedCertChain,
                 )

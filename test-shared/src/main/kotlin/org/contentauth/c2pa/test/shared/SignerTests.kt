@@ -62,8 +62,9 @@ abstract class SignerTests : TestBase() {
 
         private fun getServerUrl(): String = System.getenv("SIGNING_SERVER_URL") ?: EMULATOR_SERVER_URL
 
-        // A public RFC 3161 time-stamp authority served over HTTPS.
-        private const val TSA_URL = "https://freetsa.org/tsr"
+        // The test signing server's RFC 3161 time-stamp authority, so time-stamping needs no
+        // outside service.
+        private fun localTsaUrl(): String = "${getServerUrl()}/api/v1/timestamp"
 
         // The discard port on loopback: nothing listens there, so the connection is refused at once.
         private const val UNREACHABLE_TSA_URL = "http://127.0.0.1:9/tsr"
@@ -71,23 +72,6 @@ abstract class SignerTests : TestBase() {
         // CBOR writes the header label as a length byte followed by its UTF-8 bytes, so this
         // sequence matches both `sigTst` (claim v1) and `sigTst2` (claim v2).
         private val SIG_TST_LABEL = "sigTst".toByteArray(Charsets.UTF_8)
-    }
-
-    /**
-     * True if the host of [url] answers at the transport level. Any HTTP status counts as
-     * reachable; only a connection failure does not.
-     */
-    private fun isHostReachable(url: String): Boolean = try {
-        val target = URL(url)
-        val connection = URL("${target.protocol}://${target.host}/").openConnection() as HttpURLConnection
-        connection.connectTimeout = 10_000
-        connection.readTimeout = 10_000
-        connection.requestMethod = "HEAD"
-        connection.responseCode
-        connection.disconnect()
-        true
-    } catch (e: Exception) {
-        false
     }
 
     /**
@@ -617,12 +601,7 @@ abstract class SignerTests : TestBase() {
 
     suspend fun testKeyStoreSignerIntegration(): TestResult = withContext(Dispatchers.IO) {
         if (!isSigningServerAvailable()) {
-            return@withContext TestResult(
-                "KeyStore Signer Integration",
-                true,
-                "SKIPPED: Signing server not available",
-                status = TestStatus.SKIPPED,
-            )
+            return@withContext signingServerUnavailable("KeyStore Signer Integration")
         }
 
         runTest("KeyStore Signer Integration") {
@@ -706,12 +685,7 @@ abstract class SignerTests : TestBase() {
 
     suspend fun testStrongBoxSignerIntegration(): TestResult = withContext(Dispatchers.IO) {
         if (!isSigningServerAvailable()) {
-            return@withContext TestResult(
-                "StrongBox Signer Integration",
-                true,
-                "SKIPPED: Signing server not available",
-                status = TestStatus.SKIPPED,
-            )
+            return@withContext signingServerUnavailable("StrongBox Signer Integration")
         }
 
         runTest("StrongBox Signer Integration") {
@@ -966,21 +940,17 @@ abstract class SignerTests : TestBase() {
     /**
      * Tests that every signer path that accepts a TSA URL embeds an RFC 3161 time-stamp token
      * (`sigTst` or `sigTst2`) in the signature, and that the reader reports the time it carries.
-     * Skips, rather than fails, when the TSA host is unreachable.
+     * The TSA is the test signing server's, so the test skips, rather than fails, when the
+     * signing server is not running.
      */
     suspend fun testTimestampTokenEmbedded(): TestResult = withContext(Dispatchers.IO) {
-        if (!isHostReachable(TSA_URL)) {
-            return@withContext TestResult(
-                "Timestamp Token Embedded",
-                true,
-                "SKIPPED: TSA $TSA_URL unreachable",
-                status = TestStatus.SKIPPED,
-            )
+        if (!isSigningServerAvailable()) {
+            return@withContext signingServerUnavailable("Timestamp Token Embedded")
         }
 
         runTest("Timestamp Token Embedded") {
             val failures = mutableListOf<String>()
-            val details = tsaSigningPaths(TSA_URL).map { (path, sign) ->
+            val details = tsaSigningPaths(localTsaUrl()).map { (path, sign) ->
                 try {
                     val signed = sign()
                     val hasToken = signed.indexOf(SIG_TST_LABEL) >= 0
@@ -1377,12 +1347,7 @@ abstract class SignerTests : TestBase() {
     suspend fun testCawgCombinedStrongBoxIdentity(): TestResult = withContext(Dispatchers.IO) {
         val signingServerAvailable = isSigningServerAvailable()
         if (!signingServerAvailable) {
-            return@withContext TestResult(
-                "CAWG Combined Signer (StrongBox Identity)",
-                true,
-                "SKIPPED: Signing server not available",
-                status = TestStatus.SKIPPED,
-            )
+            return@withContext signingServerUnavailable("CAWG Combined Signer (StrongBox Identity)")
         }
 
         runTest("CAWG Combined Signer (StrongBox Identity)") {

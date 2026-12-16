@@ -34,7 +34,9 @@ import org.contentauth.c2pa.signingserver.controllers.C2PAConfigurationControlle
 import org.contentauth.c2pa.signingserver.controllers.C2PASigningController
 import org.contentauth.c2pa.signingserver.controllers.CertificateSigningController
 import org.contentauth.c2pa.signingserver.controllers.ManifestStoreController
+import org.contentauth.c2pa.signingserver.controllers.TimeStampController
 import org.contentauth.c2pa.signingserver.services.CertificateSigningService
+import org.contentauth.c2pa.signingserver.services.TimeStampAuthority
 
 fun main() {
     val certificateSigningService = CertificateSigningService()
@@ -43,6 +45,8 @@ fun main() {
     val c2paConfigurationController = C2PAConfigurationController()
     val certificateSigningController = CertificateSigningController(certificateSigningService)
     val manifestStoreController = ManifestStoreController()
+    val timeStampController =
+        TimeStampController(TimeStampAuthority(certificateSigningService.issueTimeStampingCredential()))
 
     embeddedServer(Netty, port = 8080, host = "0.0.0.0") {
         install(ContentNegotiation) {
@@ -97,6 +101,9 @@ fun main() {
                     put("/{id}") { manifestStoreController.store(call) }
                     get("/{id}") { manifestStoreController.fetch(call) }
                 }
+
+                // RFC 3161 time-stamp authority for signing without outside TSAs
+                post("/timestamp") { timeStampController.timestamp(call) }
 
                 // C2PA endpoints with bearer auth protection
                 authenticate("bearer-auth") {
