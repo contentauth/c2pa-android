@@ -420,7 +420,7 @@ To read the original bytes:
    <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
    ```
 
-2. Open the photo through `MediaStore.setRequireOriginal()`, which throws `SecurityException` if the permission has not been granted.
+2. Open the photo through `MediaStore.setRequireOriginal()`. Opening the URI it returns throws `UnsupportedOperationException` if the permission has not been granted ([`setRequireOriginal`](https://developer.android.com/reference/android/provider/MediaStore#setRequireOriginal(android.net.Uri))), so check the permission before reading.
 
    ```kotlin
    val source = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
