@@ -27,6 +27,7 @@ import org.contentauth.c2pa.Stream
 import org.contentauth.c2pa.Signer
 import org.contentauth.c2pa.SignerInfo
 import org.contentauth.c2pa.SigningAlgorithm
+import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.io.File
@@ -638,6 +639,12 @@ abstract class StreamTests : TestBase() {
                 Reader.fromStream("image/jpeg", stream.stream).use { reader -> reader.json() }
             }
 
+            // The reader returns a store even when the asset fails its hash, so a store alone does
+            // not show that the chunked reads and writes kept the bytes intact. Without trust
+            // anchors an intact asset reads as Valid; a corrupted one reads as Invalid.
+            val validationState = JSONObject(manifestJson).optString("validation_state")
+            val verified = validationState == "Valid" || validationState == "Trusted"
+
             val observers = listOf(signObserver, readObserver)
             val maxRead = observers.maxOf { it.maxReadCount }
             val maxWrite = observers.maxOf { it.maxWriteCount }
@@ -648,7 +655,8 @@ abstract class StreamTests : TestBase() {
                 append("Largest read: $maxRead, largest write: $maxWrite. ")
                 append("Sign calls: ${signObserver.readCalls} read / ${signObserver.writeCalls} write, ")
                 append("verify calls: ${readObserver.readCalls} read. ")
-                append("Buffer size mismatches: $mismatches.")
+                append("Buffer size mismatches: $mismatches. ")
+                append("Validation state: $validationState.")
             }
 
             // Reported on success too, so a passing run still shows the sizes it observed.
@@ -662,7 +670,7 @@ abstract class StreamTests : TestBase() {
             val success = maxRead == STREAM_CHUNK_BYTES &&
                 maxWrite == STREAM_CHUNK_BYTES &&
                 mismatches == 0 &&
-                manifestJson.isNotEmpty()
+                verified
 
             return TestResult(
                 name,
@@ -673,7 +681,7 @@ abstract class StreamTests : TestBase() {
                     maxWrite > STREAM_CHUNK_BYTES -> "Write request of $maxWrite exceeds the chunk cap"
                     maxWrite < STREAM_CHUNK_BYTES -> "No write filled a chunk, so the cap is unproven"
                     mismatches > 0 -> "Callback saw a buffer whose size did not match its count"
-                    manifestJson.isEmpty() -> "Signed asset produced no manifest"
+                    !verified -> "Signed asset did not verify: validation state $validationState"
                     else -> "Stream requests stayed within the chunk cap and the asset verified"
                 },
                 details,
