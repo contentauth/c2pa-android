@@ -20,44 +20,45 @@ import org.contentauth.c2pa.signingserver.models.C2PAConfiguration
 import java.util.Base64
 
 class C2PAConfigurationController {
-    suspend fun getConfiguration(call: ApplicationCall) {
-        try {
+
+    companion object {
+        private const val SERVER_URL_MISSING =
+            "SIGNING_SERVER_URL environment variable is not set or is empty"
+
+        /**
+         * The server's ES256 signing configuration, or null after responding with an error when
+         * `SIGNING_SERVER_URL` is not set.
+         */
+        internal suspend fun configurationOrRespond(call: ApplicationCall): C2PAConfiguration? {
+            val serverURL = System.getenv("SIGNING_SERVER_URL")
+            if (serverURL.isNullOrEmpty()) {
+                call.application.log.error(SERVER_URL_MISSING)
+                call.respond(HttpStatusCode.InternalServerError, mapOf("error" to SERVER_URL_MISSING))
+                return null
+            }
+
             val certificateChain =
                 requireNotNull(
-                    this::class.java.classLoader?.getResourceAsStream(
+                    C2PAConfigurationController::class.java.classLoader?.getResourceAsStream(
                         "certs/es256_certs.pem",
                     ),
                 ) { "Certificate file not found in resources" }
                     .bufferedReader()
                     .use { it.readText() }
-            val encodedCertChain =
-                Base64.getEncoder().encodeToString(certificateChain.toByteArray())
 
-            val serverURL = System.getenv("SIGNING_SERVER_URL")
-            if (serverURL.isNullOrEmpty()) {
-                call.application.log.error(
-                    "SIGNING_SERVER_URL environment variable is not set or is empty",
-                )
-                call.respond(
-                    HttpStatusCode.InternalServerError,
-                    mapOf(
-                        "error" to
-                            "SIGNING_SERVER_URL environment variable is not set or is empty",
-                    ),
-                )
-                return
-            }
+            return C2PAConfiguration(
+                algorithm = "es256",
+                timestampUrl = "$serverURL/api/v1/timestamp",
+                signingUrl = "$serverURL/api/v1/c2pa/sign",
+                certificateChain = Base64.getEncoder().encodeToString(certificateChain.toByteArray()),
+            )
+        }
+    }
 
-            val signingURL = "$serverURL/api/v1/c2pa/sign"
-            call.application.log.info("Configuration: serverURL=$serverURL, signingURL=$signingURL")
-
-            val configuration =
-                C2PAConfiguration(
-                    algorithm = "es256",
-                    timestampUrl = "$serverURL/api/v1/timestamp",
-                    signingUrl = signingURL,
-                    certificateChain = encodedCertChain,
-                )
+    suspend fun getConfiguration(call: ApplicationCall) {
+        try {
+            val configuration = configurationOrRespond(call) ?: return
+            call.application.log.info("Configuration: signingURL=${configuration.signingUrl}")
 
             call.respond(HttpStatusCode.OK, configuration)
         } catch (e: Exception) {
