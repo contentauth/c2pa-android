@@ -46,6 +46,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.contentauth.c2pa.test.shared.BuilderTests
 import org.contentauth.c2pa.test.shared.CoreTests
+import org.contentauth.c2pa.test.shared.ErrorPathTests
 import org.contentauth.c2pa.test.shared.ManifestTests
 import org.contentauth.c2pa.test.shared.SettingsDefinitionTests
 import org.contentauth.c2pa.test.shared.SignerTests
@@ -145,6 +146,16 @@ private class AppSettingsDefinitionTests(private val context: Context) : Setting
 }
 
 private class AppManifestTests(private val context: Context) : ManifestTests() {
+    override fun getContext(): Context = context
+    override fun loadResourceAsBytes(resourceName: String): ByteArray = loadResourceWithExtensions(resourceName)
+        ?: throw IllegalArgumentException("Resource not found: $resourceName")
+    override fun loadResourceAsString(resourceName: String): String = loadResourceStringWithExtensions(resourceName)
+        ?: throw IllegalArgumentException("Resource not found: $resourceName")
+    override fun copyResourceToFile(resourceName: String, fileName: String): File =
+        copyResourceToCache(context, resourceName, fileName)
+}
+
+private class AppErrorPathTests(private val context: Context) : ErrorPathTests() {
     override fun getContext(): Context = context
     override fun loadResourceAsBytes(resourceName: String): ByteArray = loadResourceWithExtensions(resourceName)
         ?: throw IllegalArgumentException("Resource not found: $resourceName")
@@ -339,6 +350,23 @@ private suspend fun runAllTests(context: Context): List<TestResult> = withContex
     results.add(settingsDefinitionTests.testPrettyJson())
     results.add(settingsDefinitionTests.testEnumSerialization())
     results.add(settingsDefinitionTests.testActionTemplates())
+
+    // Error Path Tests
+    val errorPathTests = AppErrorPathTests(context)
+    results.add(errorPathTests.testBuilderNativeErrorPaths())
+    results.add(errorPathTests.testReaderWithFragmentErrorPath())
+    results.add(errorPathTests.testSettingsSetValueErrorPath())
+    results.add(errorPathTests.testCawgRolesLimit())
+    results.add(errorPathTests.testC2PAFileErrorPaths())
+    results.add(errorPathTests.testStreamErrorPaths())
+    results.add(errorPathTests.testDerSignatureErrorPaths())
+    results.add(errorPathTests.testWebServiceSignerErrorPaths())
+    results.add(errorPathTests.testWebServiceSignFailure())
+    results.add(errorPathTests.testSettingsDefinitionRejects())
+    results.add(errorPathTests.testAssertionDefinitionRejects())
+    results.add(errorPathTests.testValidatorIngredientWithoutRelationship())
+    results.add(errorPathTests.testCertificateManagerMissingKey())
+    results.add(errorPathTests.testKeyStoreSignerErrorPaths())
 
     results
 }

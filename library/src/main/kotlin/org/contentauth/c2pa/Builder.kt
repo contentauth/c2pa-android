@@ -730,6 +730,7 @@ class Builder internal constructor(private var ptr: Long) : Closeable {
      *
      * @param fixedSizeKb Fixed leaf block size, in KB
      * @return This builder for fluent chaining
+     * @throws IllegalArgumentException if [fixedSizeKb] is negative or does not fit the platform word size
      * @throws C2PAError.Api if the setting cannot be applied
      */
     @Throws(C2PAError::class)

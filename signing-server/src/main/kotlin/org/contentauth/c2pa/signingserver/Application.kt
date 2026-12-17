@@ -33,6 +33,7 @@ import kotlinx.serialization.json.Json
 import org.contentauth.c2pa.signingserver.controllers.C2PAConfigurationController
 import org.contentauth.c2pa.signingserver.controllers.C2PASigningController
 import org.contentauth.c2pa.signingserver.controllers.CertificateSigningController
+import org.contentauth.c2pa.signingserver.controllers.FailureController
 import org.contentauth.c2pa.signingserver.controllers.ManifestStoreController
 import org.contentauth.c2pa.signingserver.controllers.TimeStampController
 import org.contentauth.c2pa.signingserver.services.CertificateSigningService
@@ -45,6 +46,7 @@ fun main() {
     val c2paConfigurationController = C2PAConfigurationController()
     val certificateSigningController = CertificateSigningController(certificateSigningService)
     val manifestStoreController = ManifestStoreController()
+    val failureController = FailureController()
     val timeStampController =
         TimeStampController(TimeStampAuthority(certificateSigningService.issueTimeStampingCredential()))
 
@@ -104,6 +106,12 @@ fun main() {
 
                 // RFC 3161 time-stamp authority for signing without outside TSAs
                 post("/timestamp") { timeStampController.timestamp(call) }
+
+                // Broken configurations and a failing signing endpoint, for error-path tests
+                route("/failures") {
+                    get("/configuration/{case}") { failureController.configuration(call) }
+                    post("/sign") { failureController.sign(call) }
+                }
 
                 // C2PA endpoints with bearer auth protection
                 authenticate("bearer-auth") {
